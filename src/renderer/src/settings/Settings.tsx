@@ -1,9 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Alert02Icon, Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon } from '@hugeicons/core-free-icons'
-import { GlassButton, GlassTabs } from '@/components/liquid-glass'
-import { GlassInput } from '@/components/liquid-glass/glass-input'
-import { Switch } from '@/components/liquid-glass/controls/Switch'
+import { Button, Segmented, Switch, TextField } from '@/components/ui'
 import { cleanKeywords } from '@shared/naver'
 import type { AppSnapshot, BoardMenu, CafeApi, LoginSite, Settings as S, Target, TargetKind } from '@shared/types'
 import { ago } from '@/lib/time'
@@ -26,11 +24,10 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
 
         <Section title="확인" footer="수동으로 두면 위젯의 새로고침 버튼을 누를 때만 확인합니다. 네이버에 너무 자주 요청하면 막힐 수 있어 1분보다 짧게는 할 수 없습니다.">
           <Row label="확인 간격">
-            <GlassTabs
+            <Segmented
               aria-label="확인 간격"
-              size="sm"
               value={String(settings.intervalMin) as (typeof INTERVALS)[number]}
-              onValueChange={(v) => save({ intervalMin: Number(v) })}
+              onChange={(v) => save({ intervalMin: Number(v) })}
               options={INTERVALS.map((v) => ({ value: v, label: v === '0' ? '수동' : `${v}분` }))}
             />
           </Row>
@@ -57,13 +54,13 @@ function LoginRow({ api, site, label, on, color }: { api: CafeApi; site: LoginSi
     <Row label={label} icon={<span className={`size-2 rounded-full ${on ? 'bg-green' : 'bg-label-3'}`} aria-label={on ? '로그인됨' : '로그인 안 됨'} />}>
       <span className="text-[13px] text-label-2">{on ? '로그인됨' : ''}</span>
       {on ? (
-        <GlassButton size="sm" material="tinted" className="border border-black/10 bg-white text-label" onClick={() => api.logout(site)}>
+        <Button size="sm" variant="gray" onClick={() => api.logout(site)}>
           로그아웃
-        </GlassButton>
+        </Button>
       ) : (
-        <GlassButton size="sm" material="tinted" className={`${color} text-white`} onClick={() => api.login(site)}>
+        <Button size="sm" className={`${color} text-white`} onClick={() => api.login(site)}>
           로그인
-        </GlassButton>
+        </Button>
       )}
     </Row>
   )
@@ -136,25 +133,23 @@ function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: 
       plain
     >
       <form
-        className="mb-4 flex items-start gap-2"
+        className="mb-4 flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           void add()
         }}
       >
-        <GlassInput
-          material="tinted"
-          className="w-full flex-1 bg-white"
+        <TextField
+          className="flex-1"
           placeholder="카페 · 커뮤니티 게시판 · 인스타 링크"
           value={link}
           onChange={(e) => setLink(e.currentTarget.value)}
-          clearLabel="지우기"
           aria-label="링크"
           disabled={busy}
         />
-        <GlassButton type="submit" material="tinted" className="bg-accent text-white" disabled={!link.trim() || busy}>
+        <Button type="submit" disabled={!link.trim() || busy}>
           {busy ? '확인 중' : '추가'}
-        </GlassButton>
+        </Button>
       </form>
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="info">{notice}</Banner>}
@@ -212,17 +207,16 @@ function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: 
                   )}
                 </div>
                 {t.kind !== 'naver' && (
-                  <GlassButton
+                  <Button
                     size="sm"
-                    material="tinted"
-                    className={st?.state === 'error' && (st.needVerify || st.needLogin) ? 'bg-accent text-white' : 'border border-black/10 bg-white text-label'}
+                    variant={st?.state === 'error' && (st.needVerify || st.needLogin) ? 'filled' : 'gray'}
                     onClick={() => api.openInApp(t.id)}
                     title="앱 안 창으로 열어 로그인이나 보안 확인을 합니다. 창을 닫으면 다시 확인합니다"
                   >
                     열기
-                  </GlassButton>
+                  </Button>
                 )}
-                <Switch size="sm" label="" color="#ff6a00" checked={t.enabled} onChange={(v) => update(t.id, { enabled: v })} />
+                <Switch size="sm" aria-label={`${t.name} 감시`} checked={t.enabled} onChange={(v) => update(t.id, { enabled: v })} />
                 <button
                   aria-label={`${t.name} 삭제`}
                   onClick={() => save({ targets: settings.targets.filter((x) => x.id !== t.id) })}
@@ -265,24 +259,22 @@ function KeywordSection({ settings, save }: { settings: S; save: (p: Partial<S>)
       plain
     >
       <form
-        className="mb-4 flex items-start gap-2"
+        className="mb-4 flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           add()
         }}
       >
-        <GlassInput
-          material="tinted"
-          className="w-full flex-1 bg-white"
+        <TextField
+          className="flex-1"
           placeholder="키워드 (쉼표로 여러 개)"
           value={text}
           onChange={(e) => setText(e.currentTarget.value)}
-          clearLabel="지우기"
           aria-label="키워드"
         />
-        <GlassButton type="submit" material="tinted" className="bg-accent text-white" disabled={!text.trim()}>
+        <Button type="submit" disabled={!text.trim()}>
           추가
-        </GlassButton>
+        </Button>
       </form>
       <Card>
         {settings.keywords.length > 0 && (
@@ -340,12 +332,12 @@ function Row({ label, icon, children }: { label: string; icon?: ReactNode; child
 
 function ToggleRow({ label, description, checked, onChange }: { label: string; description?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
+    <div className="flex min-h-12 items-center gap-3 px-4 py-2.5">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[15px]">{label}</span>
         {description && <span className="mt-0.5 text-[12px] text-label-2">{description}</span>}
       </span>
-      <Switch size="md" label="" checked={checked} onChange={onChange} color="#ff6a00" />
-    </label>
+      <Switch checked={checked} onChange={onChange} aria-label={label} />
+    </div>
   )
 }

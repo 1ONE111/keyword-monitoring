@@ -1,7 +1,7 @@
 {
   "name": "keyword-monitoring",
   "productName": "키워드 모니터링",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "네이버 카페 새 글 키워드 모니터링 위젯",
   "main": "./out/main/index.js",
   "private": true,
@@ -20,8 +20,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@ui-sdk/core": "^0.1.0-beta.13",
-    "@ui-sdk/react": "^0.1.0-beta.13",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",

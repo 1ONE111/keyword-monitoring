@@ -90,7 +90,7 @@ tests/        네이버 응답 · 커뮤니티 실제 페이지 샘플로 만든
 ```
 
 - Electron + React 19 + Tailwind CSS v4
-- 버튼 · 탭 · 스위치 · 입력칸: [Liquid Glass UI](https://liquidglass.onemorethink.dev/) (MIT, `src/renderer/src/components/liquid-glass/` 에 원본 그대로)
+- 버튼 · 세그먼트 · 스위치 · 입력칸: CSS 만으로 만든 가벼운 컨트롤 (`src/renderer/src/components/ui.tsx`)
 - 화면 규칙: Apple Human Interface Guidelines (그룹 목록, 시스템 색, 설정은 바로 저장)
 - 글꼴: Pretendard
 

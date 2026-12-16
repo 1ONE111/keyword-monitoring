@@ -10,7 +10,7 @@ import {
   Tick02Icon,
   TickDouble02Icon,
 } from '@hugeicons/core-free-icons'
-import { GlassButton, GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass'
+import { Button, IconButton } from '@/components/ui'
 import { toTsv } from '@shared/sheet'
 import type { AppSnapshot, CafeApi, Hit } from '@shared/types'
 import { ago } from '@/lib/time'
@@ -54,17 +54,17 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
             </div>
             <StatusLine snap={snap} errorCount={errors.length} activeCafes={activeCafes} />
           </div>
-          <GlassButtonGroup size="sm" aria-label="위젯 메뉴" className="no-drag">
-            <GlassButtonGroupItem aria-label="새로고침" title="새로고침 (지금 바로 확인)" onClick={() => void api.checkNow()} disabled={monitor.checking || !activeCafes}>
+          <div role="toolbar" aria-label="위젯 메뉴" className="no-drag flex items-center gap-0.5">
+            <IconButton aria-label="새로고침" title="새로고침 (지금 바로 확인)" onClick={() => void api.checkNow()} disabled={monitor.checking || !activeCafes}>
               <HugeiconsIcon icon={RefreshIcon} className={monitor.checking ? 'spin' : ''} />
-            </GlassButtonGroupItem>
-            <GlassButtonGroupItem aria-label="설정" onClick={() => void api.openSettings()}>
+            </IconButton>
+            <IconButton aria-label="설정" title="설정" onClick={() => void api.openSettings()}>
               <HugeiconsIcon icon={Settings02Icon} />
-            </GlassButtonGroupItem>
-            <GlassButtonGroupItem aria-label="숨기기" onClick={() => void api.hideWidget()}>
+            </IconButton>
+            <IconButton aria-label="숨기기" title="숨기기" onClick={() => void api.hideWidget()}>
               <HugeiconsIcon icon={MinusSignIcon} />
-            </GlassButtonGroupItem>
-          </GlassButtonGroup>
+            </IconButton>
+          </div>
         </header>
 
         {errors.length > 0 && (
@@ -93,24 +93,12 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
 
         {hits.length > 0 && (
           <footer className="flex h-16 shrink-0 items-center gap-2 border-t border-black/[0.06] px-4">
-            <GlassButton
-              material="tinted"
-              className="flex-1 bg-accent text-white"
-              icon={<HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} />}
-              iconPosition="start"
-              onClick={() => copy(unread.length ? unread : hits)}
-            >
+            <Button className="flex-1" icon={<HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} />} onClick={() => copy(unread.length ? unread : hits)}>
               {copied ? '복사됨 · 시트에 붙여넣기' : unread.length ? `새 글 ${unread.length}개 복사` : `전체 ${hits.length}개 복사`}
-            </GlassButton>
-            <GlassButton
-              aria-label="모두 읽음"
-              className="w-10 !px-0"
-              tint={0.4}
-              disabled={!unread.length}
-              onClick={() => void api.markRead('all')}
-            >
+            </Button>
+            <Button variant="gray" aria-label="모두 읽음" title="모두 읽음" className="w-9 !px-0" disabled={!unread.length} onClick={() => void api.markRead('all')}>
               <HugeiconsIcon icon={TickDouble02Icon} />
-            </GlassButton>
+            </Button>
           </footer>
         )}
       </div>
@@ -251,9 +239,9 @@ function Empty({ hasCafes, keywords, cafes, onSettings }: { hasCafes: boolean; k
         <>
           <div className="text-[15px] font-semibold">지켜볼 곳을 추가하세요</div>
           <div className="text-[13px] leading-relaxed text-label-2">네이버 카페 · 커뮤니티 게시판 · 인스타 계정 링크와 키워드를 넣으면 새 글을 찾아 알려 드려요.</div>
-          <GlassButton material="tinted" className="mt-1 bg-accent text-white" onClick={onSettings}>
+          <Button className="mt-1" onClick={onSettings}>
             설정 열기
-          </GlassButton>
+          </Button>
         </>
       )}
     </div>
