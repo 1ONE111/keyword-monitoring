@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { classifyLink, communityName, parseInstagram, registrableDomain } from '@shared/sites'
-import { captionTitle, parseIgProfile } from '@shared/instagram'
+import { captionTitle, igFeedUrl, parseIgFeed, parseIgProfile } from '@shared/instagram'
 
 describe('classifyLink', () => {
   it.each([
@@ -73,5 +73,32 @@ describe('instagram profile', () => {
   })
   it('asks for login when instagram says so', () => {
     expect(() => parseIgProfile({ require_login: true })).toThrow('로그인')
+  })
+})
+
+describe('instagram feed (older posts)', () => {
+  it('reads items and the next page id', () => {
+    const { posts, nextMaxId } = parseIgFeed({
+      items: [
+        { code: 'R1', taken_at: 1765000000, product_type: 'clips', caption: { text: '릴스 #체험단' } },
+        { code: 'P1', taken_at: 1764000000, product_type: 'feed', caption: null },
+      ],
+      more_available: true,
+      next_max_id: '3333_44',
+    })
+    expect(posts.map((p) => [p.shortcode, p.isReel, p.takenAt])).toEqual([
+      ['R1', true, 1765000000000],
+      ['P1', false, 1764000000000],
+    ])
+    expect(posts[1].link).toBe('https://www.instagram.com/p/P1/')
+    expect(nextMaxId).toBe('3333_44')
+    expect(parseIgFeed({ items: [], more_available: false }).nextMaxId).toBeUndefined()
+  })
+  it('builds the feed url', () => {
+    expect(igFeedUrl('123')).toBe('https://www.instagram.com/api/v1/feed/user/123/?count=12')
+    expect(igFeedUrl('123', 'a_b')).toBe('https://www.instagram.com/api/v1/feed/user/123/?count=12&max_id=a_b')
+  })
+  it('asks for login when the feed says so', () => {
+    expect(() => parseIgFeed({ require_login: true })).toThrow('로그인')
   })
 })

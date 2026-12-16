@@ -1,6 +1,6 @@
 // 브라우저 미리보기용 가짜 API. 앱(Electron)에서는 쓰이지 않는다.
 import type { AppSnapshot, CafeApi, Hit, Settings } from '@shared/types'
-import { DEFAULT_SETTINGS } from '@shared/types'
+import { DEFAULT_SETTINGS, daysAgo } from '@shared/types'
 
 const now = Date.now()
 const min = 60_000
@@ -24,6 +24,7 @@ export function createMockApi(): CafeApi {
   let settings: Settings = {
     ...DEFAULT_SETTINGS,
     keywords: ['스파클', '체험단', '뷰티하늘'],
+    sinceAt: daysAgo(7),
     targets: [
       { id: 'a', kind: 'naver', inputUrl: '', cafeId: 1, cafeUrl: 'powderroom', name: '파우더룸', enabled: true },
       { id: 'b', kind: 'naver', inputUrl: '', cafeId: 2, cafeUrl: 'remonterrace', name: '레몬테라스', menuId: 7, menuName: '살림 체험단', enabled: true },
@@ -58,7 +59,10 @@ export function createMockApi(): CafeApi {
             b: { state: 'error', message: '카페 멤버만 볼 수 있습니다.', needLogin: true, at: now },
             c: { state: 'error', message: '보안 확인이 필요합니다. 설정의 [열기]로 한 번 통과해 주세요', needVerify: true, at: now },
           }
-        : { a: { state: 'ok', checkedAt: now }, d: { state: 'ok', checkedAt: now } },
+        : {
+            a: { state: 'ok', checkedAt: now, note: '글이 많아 최근 10,000개(12월 12일까지)만 찾았습니다' },
+            d: { state: 'ok', checkedAt: now },
+          },
     },
   })
   const emit = () => listeners.forEach((l) => l(snap()))

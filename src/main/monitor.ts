@@ -15,8 +15,8 @@ export interface MonitorDeps {
 }
 
 /**
- * 정해진 간격마다 감시 대상의 최근 글을 읽고, 마지막으로 본 글 이후의 글 중 키워드에 걸린 것을 찾는다.
- * 대상을 처음 볼 때는 지금 글들을 기준점으로만 잡고 알리지 않는다(예전 글이 한꺼번에 뜨지 않게).
+ * 정해진 간격마다 감시 대상의 최근 글을 읽고, 키워드에 걸린 글을 찾는다.
+ * 대상을 처음 볼 때는 설정의 시작 날짜 이후 글을 모두 찾아 온다.
  *
  * 이벤트: 'hits' (새로 찾은 글 Hit[]), 'state' (MonitorState)
  */
@@ -27,6 +27,9 @@ export class Monitor extends EventEmitter {
   private lastCheckedAt?: number
   private nextCheckAt?: number
   private status: Record<string, TargetStatus> = {}
+  private progress?: string
+  /** 지난 글 찾기에서 다 못 찾았을 때 남길 말 (대상 id → 말) */
+  private notes: Record<string, string | undefined> = {}
   loggedIn = { naver: false, instagram: false }
 
   private readonly now: () => number
@@ -45,6 +48,7 @@ export class Monitor extends EventEmitter {
       lastCheckedAt: this.lastCheckedAt,
       nextCheckAt: this.nextCheckAt,
       status: this.status,
+      progress: this.progress,
       loggedIn: this.loggedIn,
     }
   }
@@ -102,9 +106,11 @@ export class Monitor extends EventEmitter {
         if (i > 0) await this.sleep(GAP_MS)
         const t = targets[i]
         try {
-          found.push(...(await this.checkTarget(t)))
-          this.status[t.id] = { state: 'ok', checkedAt: this.now() }
+          // 곳마다 바로 저장해 위젯에 먼저 보이게 한다 (지난 글 찾기는 오래 걸릴 수 있다)
+          found.push(...this.deps.store.addHits(await this.checkTarget(t)))
+          this.status[t.id] = { state: 'ok', checkedAt: this.now(), note: this.notes[t.id] }
         } catch (e) {
+          this.progress = undefined
           const opts = e instanceof SourceError ? e.opts : {}
           this.status[t.id] = {
             state: 'error',
@@ -116,10 +122,9 @@ export class Monitor extends EventEmitter {
         }
         this.emitState()
       }
-      const fresh = this.deps.store.addHits(found)
-      if (fresh.length) this.emit('hits', fresh)
+      if (found.length) this.emit('hits', found)
       if (!only) this.lastCheckedAt = this.now()
-      return fresh
+      return found
     } finally {
       this.checking = false
       if (this.running) this.schedule()
@@ -127,22 +132,40 @@ export class Monitor extends EventEmitter {
     }
   }
 
-  /** 대상 한 곳: 마지막으로 본 글 이후의 글을 읽고 걸린 글을 Hit 으로. */
+  /**
+   * 대상 한 곳. 처음 보거나 설정의 시작 날짜를 앞당겼으면 그날 이후 글을 모두 찾고(지난 글 찾기),
+   * 그다음부터는 마지막으로 본 글 이후의 새 글만 본다.
+   */
   async checkTarget(t: Target): Promise<Hit[]> {
     const { store } = this.deps
     const key = cursorKey(t)
     const cursor = store.getCursor(key)
-    const { posts, top } = await readTarget(t, this.deps.net, cursor, this.sleep)
+    const { keywords, matchWriter, sinceAt } = store.settings
+    const covered = store.getCovered(key)
+    const backfill = cursor === undefined || covered === undefined || sinceAt < covered
+    const { posts, top, note } = await readTarget(t, this.deps.net, {
+      cursor,
+      since: backfill ? sinceAt : undefined,
+      sleep: this.sleep,
+      onPage: (page) => {
+        this.progress = `${t.name} · 지난 글 ${page}쪽`
+        this.emitState()
+      },
+    })
+    this.progress = undefined
     if (top > (cursor ?? 0)) store.setCursor(key, top)
-    if (cursor === undefined) return [] // 처음: 기준점만 잡는다
+    if (backfill) store.setCovered(key, sinceAt)
+    this.notes[t.id] = backfill ? note : this.notes[t.id]
 
-    const { keywords, matchWriter } = store.settings
     const kws = cleanKeywords(keywords)
     const at = this.now()
     const seen = new Set<string>()
     const hits: Hit[] = []
     for (const p of posts) {
-      if (p.num <= cursor || seen.has(p.postId)) continue
+      if (seen.has(p.postId)) continue
+      if (!backfill && p.num <= cursor!) continue
+      // 날짜를 아는 글은 시작 날짜보다 앞이면 뺀다
+      if (p.writtenAt && p.writtenAt < sinceAt) continue
       seen.add(p.postId)
       const matched = matchArticle({ subject: p.text ?? p.subject, writer: p.writer }, kws, matchWriter)
       if (!matched) continue

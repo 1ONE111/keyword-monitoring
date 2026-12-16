@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { Alert02Icon, Cancel01Icon, CheckmarkCircle02Icon, Delete02Icon } from '@hugeicons/core-free-icons'
 import { Button, Segmented, Switch, TextField } from '@/components/ui'
 import { cleanKeywords } from '@shared/naver'
-import type { AppSnapshot, BoardMenu, CafeApi, LoginSite, Settings as S, Target, TargetKind } from '@shared/types'
+import { daysAgo, type AppSnapshot, type BoardMenu, type CafeApi, type LoginSite, type Settings as S, type Target, type TargetKind } from '@shared/types'
 import { ago } from '@/lib/time'
 
 const INTERVALS = ['0', '1', '3', '5', '10', '30'] as const
@@ -21,6 +21,7 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
 
         <TargetSection api={api} settings={settings} snap={snap} save={save} />
         <KeywordSection settings={settings} save={save} />
+        <SinceSection settings={settings} save={save} />
 
         <Section title="확인" footer="수동으로 두면 위젯의 새로고침 버튼을 누를 때만 확인합니다. 네이버에 너무 자주 요청하면 막힐 수 있어 1분보다 짧게는 할 수 없습니다.">
           <Row label="확인 간격">
@@ -42,6 +43,50 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
         </Section>
       </div>
     </div>
+  )
+}
+
+// ---------- 찾는 기간 ----------
+
+const SINCE_PRESETS = [
+  { value: '0', label: '오늘' },
+  { value: '3', label: '3일' },
+  { value: '7', label: '7일' },
+  { value: '30', label: '30일' },
+] as const
+
+const toDateInput = (ms: number) => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function SinceSection({ settings, save }: { settings: S; save: (p: Partial<S>) => void }) {
+  const preset = SINCE_PRESETS.find((p) => daysAgo(Number(p.value)) === settings.sinceAt)?.value ?? ('' as const)
+  return (
+    <Section
+      title="찾는 기간"
+      footer="이 날짜 0시 이후에 올라온 글을 모두 찾아 오고, 그 뒤로 올라오는 새 글을 계속 알립니다. 날짜를 앞당기면 그 사이 글을 바로 다시 찾습니다. 네이버 카페는 최근 1만 글, 커뮤니티는 30쪽, 인스타는 약 180개까지 거슬러 봅니다."
+    >
+      <Row label="이 날짜부터">
+        <Segmented
+          aria-label="빠른 선택"
+          value={preset}
+          onChange={(v) => save({ sinceAt: daysAgo(Number(v)) })}
+          options={SINCE_PRESETS.map((p) => ({ ...p }))}
+        />
+        <input
+          type="date"
+          aria-label="시작 날짜"
+          value={toDateInput(settings.sinceAt)}
+          max={toDateInput(Date.now())}
+          onChange={(e) => {
+            const [y, m, d] = e.currentTarget.value.split('-').map(Number)
+            if (y && m && d) save({ sinceAt: new Date(y, m - 1, d).getTime() })
+          }}
+          className="h-8 rounded-[8px] border border-black/[0.08] bg-white px-2 text-[13px] text-label outline-none focus:border-accent"
+        />
+      </Row>
+    </Section>
   )
 }
 
@@ -129,7 +174,7 @@ function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: 
   return (
     <Section
       title="감시할 곳"
-      footer="네이버 카페(주소 · 게시판 · 글 링크), 커뮤니티 게시판 목록 링크, 인스타 계정 링크를 아무거나 붙여 넣으면 됩니다. 여러 개는 한 번에 붙여 넣어도 됩니다. 처음 추가한 곳은 지금 있는 글을 기준으로 삼고, 그 뒤에 올라온 글부터 알립니다."
+      footer="네이버 카페(주소 · 게시판 · 글 링크), 커뮤니티 게시판 목록 링크, 인스타 계정 링크를 아무거나 붙여 넣으면 됩니다. 여러 개는 한 번에 붙여 넣어도 됩니다. 추가하면 아래 「찾는 기간」 이후 글을 모두 찾아 옵니다."
       plain
     >
       <form
@@ -199,6 +244,7 @@ function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: 
                       </span>
                     )}
                   </div>
+                  {st?.state === 'ok' && st.note && <div className="mt-1 text-[12px] text-label-2">{st.note}</div>}
                   {st?.state === 'error' && (
                     <div className="mt-1 text-[12px] text-[#c4271b]">
                       {st.message}

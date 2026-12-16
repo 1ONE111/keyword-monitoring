@@ -301,10 +301,11 @@ function applySettings(prev: Settings, next: Settings) {
     app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
   }
   if (prev.intervalMin !== next.intervalMin) monitor.reschedule()
-  // 대상이 새로 들어오거나 다시 켜지면 바로 기준점을 잡는다
+  // 대상이 새로 들어오거나 다시 켜지면 바로 확인한다
   const sig = (t: Target) => `${t.id}:${t.menuId ?? 0}:${t.enabled}`
   const before = new Set(prev.targets.map(sig))
-  if (next.targets.some((t) => t.enabled && !before.has(sig(t)))) void monitor.checkNow()
+  // 시작 날짜를 앞당기면 그 사이 글을 찾으러 바로 확인한다
+  if (next.targets.some((t) => t.enabled && !before.has(sig(t))) || next.sinceAt < prev.sinceAt) void monitor.checkNow()
 }
 
 function registerIpc() {

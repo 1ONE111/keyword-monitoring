@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { cleanTitle, decodeHtml, extractPosts, isChallenge } from '@shared/board'
+import { cleanTitle, decodeHtml, extractPosts, findPager, isChallenge, parseListDate } from '@shared/board'
 
 const index = JSON.parse(readFileSync(new URL('./fixtures/boards/index.json', import.meta.url), 'utf8')) as Record<string, { url: string; contentType: string }>
 const load = (k: string) => decodeHtml(readFileSync(new URL(`./fixtures/boards/${k}.html`, import.meta.url)), index[k].contentType)
@@ -46,7 +46,7 @@ describe('extractPosts (rules)', () => {
     )
     const posts = extractPosts(html, 'https://example.co.kr/bbs/board.php?bo_table=free')
     expect(posts.map((p) => p.id)).toEqual([105, 104, 103, 102, 101])
-    expect(posts[0]).toEqual({ id: 105, title: '자유글 105 제목', link: 'https://example.co.kr/bbs/board.php?bo_table=free&wr_id=105' })
+    expect(posts[0]).toEqual({ id: 105, title: '자유글 105 제목', link: 'https://example.co.kr/bbs/board.php?bo_table=free&wr_id=105', writtenAt: 0 })
   })
 
   it('ignores other sites, scripts and assets', () => {
@@ -80,5 +80,67 @@ describe('isChallenge', () => {
     expect(isChallenge('<title>접속 전에 보안 확인이 필요합니다</title>')).toBe(true)
     expect(isChallenge('<title>게시판</title>', 403)).toBe(true)
     expect(isChallenge('<title>게시판</title>', 200)).toBe(false)
+  })
+})
+
+describe('dates and pages on real boards', () => {
+  // 샘플을 받은 때: 2026-12-16 11:40 (한국 시각)
+  const now = new Date(2026, 11, 16, 11, 40).getTime()
+  const load = (name: string) => {
+    const { url, contentType } = index[name]
+    return { url, html: decodeHtml(readFileSync(`tests/fixtures/boards/${name}.html`), contentType) }
+  }
+  const at = (ms: number) => {
+    const d = new Date(ms)
+    return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
+  it.each([
+    ['humoruniv', '12/16 11:17'], // 2026-12-16 11:17
+    ['slrclub', '12/16 11:31'], // 11:31:33 (오늘)
+    ['bobaedream', '12/16 11:31'],
+    ['inven', '12/16 11:32'],
+    ['gasengi', '12/16 10:51'],
+    ['ygosu', '12/16 10:53'], // 조회수에 붙은 10:53
+    ['dogdrip', '12/16 11:39'], // "1 분 전"
+  ])('reads the date of the newest post on %s', (name, want) => {
+    const { url, html } = load(name)
+    expect(at(extractPosts(html, url, 5, now)[0].writtenAt)).toBe(want)
+  })
+
+  it('keeps old notices dated in the past', () => {
+    const { url, html } = load('gasengi')
+    const posts = extractPosts(html, url, 5, now)
+    expect(new Date(posts[posts.length - 1].writtenAt).getFullYear()).toBeLessThan(2026)
+  })
+
+  it.each([
+    ['ygosu', 'https://ygosu.com/board/yeobgi/?page=4'],
+    ['dogdrip', 'https://www.dogdrip.net/dogdrip?page=4'],
+    ['humoruniv', 'https://web.humoruniv.com/board/humor/list.html?table=pds&pg=3'],
+    ['slrclub', 'https://www.slrclub.com/bbs/zboard.php?id=free&page=804342'],
+    ['inven', 'https://www.inven.co.kr/board/webzine/2097?p=4'],
+    ['gasengi', 'https://www.gasengi.com/main/board.php?bo_table=commu08&page=4'],
+  ])('finds page links on %s', (name, page4) => {
+    const { url, html } = load(name)
+    expect(findPager(html, url)?.(4)).toBe(page4)
+  })
+})
+
+describe('parseListDate', () => {
+  const now = new Date(2026, 11, 16, 11, 40).getTime()
+  const d = (...a: number[]) => new Date(a[0], a[1] - 1, a[2], a[3] ?? 0, a[4] ?? 0).getTime()
+  it.each([
+    ['2026-12-01 09:05', d(2026, 12, 1, 9, 5)],
+    ['2025.03.04', d(2025, 3, 4)],
+    ['25.03.04', d(2025, 3, 4)],
+    ['12.15', d(2026, 12, 15)],
+    ['06-22', d(2026, 6, 22)],
+    ['조회 12 11:05', d(2026, 12, 16, 11, 5)],
+    ['23:50', d(2026, 12, 15, 23, 50)], // 아직 안 온 시각 → 어제
+    ['3 시간 전', now - 3 * 3_600_000],
+    ['글쓴이 조회 1,234', 0],
+  ])('%s', (text, want) => {
+    expect(parseListDate(text, now)).toBe(want)
   })
 })

@@ -38,6 +38,8 @@ export interface Settings {
   launchAtLogin: boolean
   /** 윈도우 알림 띄우기 */
   notify: boolean
+  /** 이 시각(ms, 그날 0시) 이후 글부터 찾는다. 0 이면 처음 켤 때 정한다 (기본 7일 전) */
+  sinceAt: number
 }
 
 /** 키워드에 걸린 새 글 한 개. */
@@ -63,7 +65,7 @@ export interface Hit {
 
 export type TargetStatus =
   | { state: 'idle' }
-  | { state: 'ok'; checkedAt: number }
+  | { state: 'ok'; checkedAt: number; /** 예: 너무 많아 일부만 찾음 */ note?: string }
   | {
       state: 'error'
       message: string
@@ -80,6 +82,8 @@ export interface MonitorState {
   lastCheckedAt?: number
   nextCheckAt?: number
   status: Record<string, TargetStatus>
+  /** 확인 중일 때 지금 하는 일 (예: "맘스홀릭 · 지난 글 12쪽") */
+  progress?: string
   loggedIn: { naver: boolean; instagram: boolean }
 }
 
@@ -102,7 +106,18 @@ export const DEFAULT_SETTINGS: Settings = {
   alwaysOnTop: false,
   launchAtLogin: false,
   notify: true,
+  sinceAt: 0,
 }
+
+/** n일 전 0시 (로컬 시각). n = 0 이면 오늘 0시 */
+export function daysAgo(n: number, now = Date.now()): number {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - n)
+  return d.getTime()
+}
+
+export const DEFAULT_SINCE_DAYS = 7
 
 export type ResolveResult = { ok: true; target: Target; menus: BoardMenu[]; warning?: string } | { ok: false; message: string }
 

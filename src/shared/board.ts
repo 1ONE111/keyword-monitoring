@@ -2,13 +2,15 @@
 // 목록 페이지의 링크 중 "같은 모양에 번호만 다른 링크"가 가장 많은 묶음을 글 목록으로 본다.
 // 그누보드(bo_table/wr_id), 제로보드(id/no), XE·라이믹스(document_srl, /123456), 자체 게시판 대부분이 이 모양이다.
 
-import { parse } from 'node-html-parser'
+import { parse, type HTMLElement } from 'node-html-parser'
 import { registrableDomain as registrable } from './sites'
 
 export interface BoardPost {
   id: number
   title: string
   link: string
+  /** 목록 줄에서 읽은 작성 시각 (ms). 못 읽으면 0 */
+  writtenAt: number
 }
 
 /** 글 번호로 쓰이는 주소 값 이름. 앞에 있을수록 우선. */
@@ -30,6 +32,8 @@ interface Candidate {
   id: number
   link: string
   text: string
+  el: HTMLElement
+  els: HTMLElement[]
 }
 
 function idOf(u: URL): { id: number; key: string } | null {
@@ -60,7 +64,7 @@ function templateOf(u: URL, key: string): string {
  * 목록 HTML 에서 글을 뽑는다. 최신 글이 먼저 오도록 번호 내림차순.
  * 글 묶음을 못 찾으면 빈 배열 (자바스크립트로 그리는 목록일 수 있다 — 호출하는 쪽이 브라우저 창으로 다시 읽는다).
  */
-export function extractPosts(html: string, pageUrl: string, minPosts = 5): BoardPost[] {
+export function extractPosts(html: string, pageUrl: string, minPosts = 5, now = Date.now()): BoardPost[] {
   const root = parse(html, { blockTextElements: { script: false, style: false, noscript: false } })
   const base = new URL(pageUrl)
   const site = registrable(base.hostname)
@@ -86,7 +90,11 @@ export function extractPosts(html: string, pageUrl: string, minPosts = 5): Board
     if (!g) groups.set(tpl, (g = new Map()))
     const prev = g.get(found.id)
     // 같은 글로 가는 링크가 여럿(썸네일·제목·댓글 수)이면 글자가 가장 긴 것을 제목으로
-    if (!prev || text.length > prev.text.length) g.set(found.id, { id: found.id, link: u.toString(), text })
+    if (!prev) g.set(found.id, { id: found.id, link: u.toString(), text, el: a, els: [a] })
+    else {
+      prev.els.push(a)
+      if (text.length > prev.text.length) Object.assign(prev, { link: u.toString(), text, el: a })
+    }
   }
 
   let best: Candidate[] = []
@@ -100,7 +108,102 @@ export function extractPosts(html: string, pageUrl: string, minPosts = 5): Board
       bestScore = score
     }
   }
-  return best.map((c) => ({ id: c.id, title: c.text, link: c.link })).sort((a, b) => b.id - a.id)
+  // 글 링크 → 글 번호. 줄(행) 범위를 찾을 때 쓴다
+  const owner = new Map<HTMLElement, number>()
+  for (const c of best) for (const el of c.els) owner.set(el, c.id)
+  return best
+    .map((c) => ({ id: c.id, title: c.text, link: c.link, writtenAt: rowDate(rowOf(c, owner), c.text, now) }))
+    .sort((a, b) => b.id - a.id)
+}
+
+/** 글 링크를 감싼 가장 큰 요소 중 다른 글 링크가 섞이지 않은 것 = 그 글의 목록 줄. */
+function rowOf(c: Candidate, owner: Map<HTMLElement, number>): HTMLElement {
+  let row = c.el
+  for (let i = 0; i < 8; i++) {
+    const up = row.parentNode as HTMLElement | null
+    if (!up || !up.tagName || up.tagName === 'BODY' || up.tagName === 'TBODY' || up.tagName === 'TABLE') break
+    const mixed = up.querySelectorAll('a[href]').some((a) => {
+      const id = owner.get(a)
+      return id !== undefined && id !== c.id
+    })
+    if (mixed) break
+    row = up
+  }
+  return row
+}
+
+function rowDate(row: HTMLElement, title: string, now: number): number {
+  return parseListDate(row.text.replace(/\s+/g, ' ').replace(title, ' '), now)
+}
+
+/**
+ * 목록 줄 글자에서 작성 시각을 읽는다. 게시판마다 모양이 다르다:
+ * "2026-12-16 11:17", "26.12.16", "06-22"(올해), "11:31:33"(오늘), "21 분 전".
+ * 못 읽으면 0.
+ */
+export function parseListDate(text: string, now = Date.now()): number {
+  const today = new Date(now)
+  const y0 = today.getFullYear()
+  const time = (h?: string, mi?: string) => [Number(h ?? 0), Number(mi ?? 0)] as const
+  let m = text.match(/(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})(?:\s*일)?(?:\s+(\d{1,2}):(\d{2}))?/)
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), ...time(m[4], m[5])).getTime()
+  m = text.match(/(?<![\d.])(\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})(?![\d.])(?:\s+(\d{1,2}):(\d{2}))?/)
+  if (m && Number(m[2]) <= 12 && Number(m[3]) <= 31) return new Date(2000 + Number(m[1]), Number(m[2]) - 1, Number(m[3]), ...time(m[4], m[5])).getTime()
+  m = text.match(/(\d+)\s*(분|시간|일)\s*전/)
+  if (m) return now - Number(m[1]) * { 분: 60_000, 시간: 3_600_000, 일: 86_400_000 }[m[2] as '분' | '시간' | '일']
+  if (/방금/.test(text)) return now
+  m = text.match(/(?<![\d.:])(\d{1,2})[.\-/](\d{1,2})(?![\d.:/\-])(?:\s+(\d{1,2}):(\d{2}))?/)
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 12 && Number(m[2]) >= 1 && Number(m[2]) <= 31) {
+    let d = new Date(y0, Number(m[1]) - 1, Number(m[2]), ...time(m[3], m[4])).getTime()
+    if (d > now + 86_400_000) d = new Date(y0 - 1, Number(m[1]) - 1, Number(m[2]), ...time(m[3], m[4])).getTime()
+    return d
+  }
+  m = text.match(/([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?!\d)/)
+  if (m) {
+    let d = new Date(y0, today.getMonth(), today.getDate(), Number(m[1]), Number(m[2])).getTime()
+    if (d > now + 3_600_000) d -= 86_400_000 // 아직 안 온 시각이면 어제 글
+    return d
+  }
+  return 0
+}
+
+/**
+ * 목록의 쪽 번호 링크("2", "3")로 n쪽 주소를 만드는 함수. 못 찾으면 null.
+ * page=2, p=2, pg=1(0부터), page=804344(거꾸로 세는 곳) 모두 2쪽·3쪽 링크의 차이로 맞춘다.
+ */
+export function findPager(html: string, pageUrl: string): ((n: number) => string) | null {
+  const root = parse(html, { blockTextElements: { script: false, style: false, noscript: false } })
+  const base = new URL(pageUrl)
+  const pick = (label: string) => {
+    for (const a of root.querySelectorAll('a[href]')) {
+      if (a.text.trim() !== label) continue
+      try {
+        const u = new URL((a.getAttribute('href') ?? '').replace(/&amp;/g, '&'), base)
+        if (u.host === base.host) {
+          u.hash = ''
+          return u
+        }
+      } catch {
+        // 무시
+      }
+    }
+    return null
+  }
+  const p2 = pick('2')
+  const p3 = pick('3')
+  if (!p2 || !p3) return null
+  for (const [k, v2] of p2.searchParams) {
+    const v3 = p3.searchParams.get(k)
+    if (!/^\d+$/.test(v2) || !v3 || !/^\d+$/.test(v3)) continue
+    const step = Number(v3) - Number(v2)
+    if (Math.abs(step) !== 1) continue
+    return (n: number) => {
+      const u = new URL(p2)
+      u.searchParams.set(k, String(Number(v2) + (n - 2) * step))
+      return u.toString()
+    }
+  }
+  return null
 }
 
 /** 페이지 제목에서 사이트 이름 후보. "자유게시판 - 사이트" → "자유게시판 - 사이트" 그대로 짧게. */

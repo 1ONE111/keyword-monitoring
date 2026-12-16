@@ -123,7 +123,7 @@ function StatusLine({ snap, errorCount, activeCafes }: { snap: AppSnapshot; erro
     text = '감시 중인 곳 없음'
   } else if (monitor.checking) {
     dot = 'bg-accent pulse-dot'
-    text = `${activeCafes}곳 확인 중…`
+    text = monitor.progress ? `${monitor.progress} 찾는 중…` : `${activeCafes}곳 확인 중…`
   } else if (errorCount) {
     dot = 'bg-red'
     text = `${errorCount}곳 확인 실패`

@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { DEFAULT_SETTINGS, type Hit, type Settings, type Target } from '@shared/types'
+import { DEFAULT_SETTINGS, DEFAULT_SINCE_DAYS, daysAgo, type Hit, type Settings, type Target } from '@shared/types'
 import { cursorKey } from './sources'
 
 /** 위젯에 남겨 둘 최대 글 수. */
-export const MAX_HITS = 300
+export const MAX_HITS = 2000
 
 interface Data {
   version: 2
@@ -12,6 +12,8 @@ interface Data {
   hits: Hit[]
   /** cursorKey(대상) → 마지막으로 본 글 번호 (인스타는 올린 시각) */
   cursors: Record<string, number>
+  /** cursorKey(대상) → 지난 글을 어느 시각까지 찾아 두었는지 (설정의 sinceAt) */
+  covered: Record<string, number>
 }
 
 /** 설정·찾은 글·확인 위치를 JSON 한 파일에 저장한다. */
@@ -33,9 +35,10 @@ export class Store {
         const old = h as Hit & { cafeName?: string }
         return old.source ? old : { ...old, kind: 'naver' as const, source: old.cafeName ?? '', key: `naver:${old.key}` }
       })
-      return { version: 2, settings, hits, cursors: raw.cursors ?? {} }
+      if (!settings.sinceAt) settings.sinceAt = daysAgo(DEFAULT_SINCE_DAYS)
+      return { version: 2, settings, hits: sortHits(hits), cursors: raw.cursors ?? {}, covered: raw.covered ?? {} }
     } catch {
-      return { version: 2, settings: { ...DEFAULT_SETTINGS }, hits: [], cursors: {} }
+      return { version: 2, settings: { ...DEFAULT_SETTINGS, sinceAt: daysAgo(DEFAULT_SINCE_DAYS) }, hits: [], cursors: {}, covered: {} }
     }
   }
 
@@ -59,6 +62,7 @@ export class Store {
     // 지운 대상의 확인 위치는 버린다
     const live = new Set(this.data.settings.targets.map(cursorKey))
     for (const k of Object.keys(this.data.cursors)) if (!live.has(k)) delete this.data.cursors[k]
+    for (const k of Object.keys(this.data.covered)) if (!live.has(k)) delete this.data.covered[k]
     this.save()
     return this.data.settings
   }
@@ -72,14 +76,21 @@ export class Store {
     this.save()
   }
 
+  getCovered(key: string): number | undefined {
+    return this.data.covered[key]
+  }
+
+  setCovered(key: string, since: number) {
+    this.data.covered[key] = since
+    this.save()
+  }
+
   /** 새 글을 앞에 붙인다(이미 있는 글은 건너뜀). 실제로 들어간 글만 돌려준다. */
   addHits(hits: Hit[]): Hit[] {
     const have = new Set(this.data.hits.map((h) => h.key))
     const fresh = hits.filter((h) => !have.has(h.key))
     if (!fresh.length) return []
-    this.data.hits = [...fresh, ...this.data.hits]
-      .sort((a, b) => b.foundAt - a.foundAt || b.writtenAt - a.writtenAt)
-      .slice(0, MAX_HITS)
+    this.data.hits = sortHits([...fresh, ...this.data.hits]).slice(0, MAX_HITS)
     this.save()
     return fresh
   }
@@ -95,6 +106,9 @@ export class Store {
     this.save()
   }
 }
+
+/** 최근에 쓴 글이 위로 (날짜를 모르는 글은 찾은 시각) */
+const sortHits = (hits: Hit[]) => hits.sort((a, b) => (b.writtenAt || b.foundAt) - (a.writtenAt || a.foundAt))
 
 interface OldCafe {
   id: string
