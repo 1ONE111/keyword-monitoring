@@ -25,6 +25,8 @@ jobs:
   windows:
     needs: test
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,8 +41,17 @@ jobs:
           path: |
             dist/*.exe
           if-no-files-found: error
-      - name: Release (tag)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Version
+        id: ver
+        shell: bash
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # main 에 올라오면 package.json 버전으로 릴리스를 만든다 (같은 버전이면 파일만 바꿔 올림)
+      - name: Release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: 키워드 모니터링 ${{ steps.ver.outputs.tag }}
           files: dist/*.exe
+          overwrite_files: true
