@@ -1,15 +1,16 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { DEFAULT_SETTINGS, type Hit, type Settings } from '@shared/types'
+import { DEFAULT_SETTINGS, type Hit, type Settings, type Target } from '@shared/types'
+import { cursorKey } from './sources'
 
 /** 위젯에 남겨 둘 최대 글 수. */
 export const MAX_HITS = 300
 
 interface Data {
-  version: 1
+  version: 2
   settings: Settings
   hits: Hit[]
-  /** `${cafeId}:${menuId|0}` → 마지막으로 본 글 번호 */
+  /** cursorKey(대상) → 마지막으로 본 글 번호 (인스타는 올린 시각) */
   cursors: Record<string, number>
 }
 
@@ -23,15 +24,18 @@ export class Store {
 
   private load(): Data {
     try {
-      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<Data>
-      return {
-        version: 1,
-        settings: { ...DEFAULT_SETTINGS, ...raw.settings },
-        hits: Array.isArray(raw.hits) ? raw.hits : [],
-        cursors: raw.cursors ?? {},
-      }
+      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<Data> & { settings?: { cafes?: OldCafe[] } }
+      const settings = { ...DEFAULT_SETTINGS, ...raw.settings }
+      // v1(네이버 카페만) → v2
+      if (raw.settings?.cafes && !raw.settings.targets) settings.targets = raw.settings.cafes.map(fromOldCafe)
+      delete (settings as { cafes?: unknown }).cafes
+      const hits = (Array.isArray(raw.hits) ? raw.hits : []).map((h) => {
+        const old = h as Hit & { cafeName?: string }
+        return old.source ? old : { ...old, kind: 'naver' as const, source: old.cafeName ?? '', key: `naver:${old.key}` }
+      })
+      return { version: 2, settings, hits, cursors: raw.cursors ?? {} }
     } catch {
-      return { version: 1, settings: { ...DEFAULT_SETTINGS }, hits: [], cursors: {} }
+      return { version: 2, settings: { ...DEFAULT_SETTINGS }, hits: [], cursors: {} }
     }
   }
 
@@ -52,8 +56,8 @@ export class Store {
 
   setSettings(patch: Partial<Settings>): Settings {
     this.data.settings = { ...this.data.settings, ...patch }
-    // 지운 카페의 확인 위치는 버린다
-    const live = new Set(this.data.settings.cafes.map(cursorKey))
+    // 지운 대상의 확인 위치는 버린다
+    const live = new Set(this.data.settings.targets.map(cursorKey))
     for (const k of Object.keys(this.data.cursors)) if (!live.has(k)) delete this.data.cursors[k]
     this.save()
     return this.data.settings
@@ -92,4 +96,15 @@ export class Store {
   }
 }
 
-export const cursorKey = (c: { cafeId: number; menuId?: number }) => `${c.cafeId}:${c.menuId ?? 0}`
+interface OldCafe {
+  id: string
+  inputUrl: string
+  cafeId: number
+  cafeUrl: string
+  cafeName: string
+  menuId?: number
+  menuName?: string
+  enabled: boolean
+}
+
+const fromOldCafe = ({ cafeName, ...c }: OldCafe): Target => ({ ...c, kind: 'naver', name: cafeName })

@@ -1,21 +1,33 @@
-/** 감시할 카페 한 곳. */
-export interface CafeTarget {
+export type TargetKind = 'naver' | 'board' | 'instagram'
+
+/** 감시할 곳 한 군데: 네이버 카페(게시판), 커뮤니티 게시판, 인스타 계정. */
+export interface Target {
   /** 앱 내부 id */
   id: string
+  kind: TargetKind
   /** 사용자가 넣은 원래 링크 */
   inputUrl: string
-  cafeId: number
+  /** 화면에 보이는 이름 (카페 이름, 커뮤니티 이름, @계정) */
+  name: string
+  enabled: boolean
+
+  // 네이버 카페
+  cafeId?: number
   /** cafe.naver.com/{cafeUrl} 의 영문 주소 */
-  cafeUrl: string
-  cafeName: string
+  cafeUrl?: string
   /** 게시판 하나만 볼 때 그 게시판 id. 없으면 카페 전체 */
   menuId?: number
   menuName?: string
-  enabled: boolean
+
+  // 커뮤니티: 글 목록 페이지 주소
+  url?: string
+
+  // 인스타: 계정 이름 (@ 빼고)
+  username?: string
 }
 
 export interface Settings {
-  cafes: CafeTarget[]
+  targets: Target[]
   /** 공통 키워드. 비어 있으면 모든 새 글을 알림 */
   keywords: string[]
   /** 작성자 닉네임도 키워드로 검사 (체험단 닉네임 감시용) */
@@ -30,15 +42,16 @@ export interface Settings {
 
 /** 키워드에 걸린 새 글 한 개. */
 export interface Hit {
-  /** `${cafeId}:${articleId}` */
+  /** `${대상 종류}:${어디}:${글 번호}` — 같은 글을 두 번 알리지 않게 */
   key: string
-  cafeId: number
-  cafeName: string
-  articleId: number
+  kind: TargetKind
+  /** 어디서 찾았나 (카페 이름, 커뮤니티 이름, @계정) */
+  source: string
   subject: string
   writer: string
+  /** 게시판 이름 (네이버 카페), 인스타는 '릴스'/'게시물' */
   menuName: string
-  /** 글 작성 시각 (ms) */
+  /** 글 작성 시각 (ms). 커뮤니티처럼 알 수 없으면 0 */
   writtenAt: number
   /** 앱이 찾은 시각 (ms) */
   foundAt: number
@@ -48,18 +61,26 @@ export interface Hit {
   read: boolean
 }
 
-export type CafeStatus =
+export type TargetStatus =
   | { state: 'idle' }
   | { state: 'ok'; checkedAt: number }
-  | { state: 'error'; message: string; needLogin?: boolean; at: number }
+  | {
+      state: 'error'
+      message: string
+      /** 로그인하면 풀리는 오류 */
+      needLogin?: boolean
+      /** 보안 확인(봇 차단)을 사람이 한 번 통과해야 하는 오류 */
+      needVerify?: boolean
+      at: number
+    }
 
 export interface MonitorState {
   running: boolean
   checking: boolean
   lastCheckedAt?: number
   nextCheckAt?: number
-  cafeStatus: Record<string, CafeStatus>
-  loggedIn: boolean
+  status: Record<string, TargetStatus>
+  loggedIn: { naver: boolean; instagram: boolean }
 }
 
 export interface AppSnapshot {
@@ -74,7 +95,7 @@ export interface BoardMenu {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  cafes: [],
+  targets: [],
   keywords: [],
   matchWriter: true,
   intervalMin: 3,
@@ -83,12 +104,16 @@ export const DEFAULT_SETTINGS: Settings = {
   notify: true,
 }
 
+export type ResolveResult = { ok: true; target: Target; menus: BoardMenu[]; warning?: string } | { ok: false; message: string }
+
+export type LoginSite = 'naver' | 'instagram'
+
 /** 렌더러에 노출되는 API (preload 에서 구현). */
 export interface CafeApi {
   getSnapshot(): Promise<AppSnapshot>
   onSnapshot(cb: (s: AppSnapshot) => void): () => void
   saveSettings(patch: Partial<Settings>): Promise<Settings>
-  resolveCafe(url: string): Promise<{ ok: true; cafe: CafeTarget; menus: BoardMenu[] } | { ok: false; message: string }>
+  resolveTarget(url: string): Promise<ResolveResult>
   getMenus(cafeId: number): Promise<BoardMenu[]>
   checkNow(): Promise<void>
   openLink(url: string): Promise<void>
@@ -97,7 +122,9 @@ export interface CafeApi {
   copyText(text: string): Promise<void>
   openSettings(): Promise<void>
   hideWidget(): Promise<void>
-  login(): Promise<boolean>
-  logout(): Promise<void>
+  login(site: LoginSite): Promise<boolean>
+  logout(site: LoginSite): Promise<void>
+  /** 커뮤니티·인스타를 앱 안 브라우저 창으로 연다. 로그인이나 보안 확인을 사람이 한 번 통과할 때. 닫으면 다시 확인한다 */
+  openInApp(targetId: string): Promise<void>
   closeWindow(): Promise<void>
 }

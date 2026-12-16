@@ -1,24 +1,22 @@
 import { EventEmitter } from 'node:events'
-import { API, NaverApiError, articleLink, cleanKeywords, matchArticle, parseArticles, type Article } from '@shared/naver'
-import type { CafeStatus, CafeTarget, Hit, MonitorState } from '@shared/types'
-import { cursorKey, type Store } from './store'
+import { cleanKeywords, matchArticle } from '@shared/naver'
+import type { Hit, MonitorState, Target, TargetStatus } from '@shared/types'
+import { SourceError, cursorKey, readTarget, type Net } from './sources'
+import type { Store } from './store'
 
-export const PER_PAGE = 50
-/** 한 번 확인할 때 카페당 최대 몇 쪽까지 거슬러 볼지 (50 × 10 = 500글). 큰 카페(맘스홀릭 등)는 18분에 200글이 올라온다. */
-export const MAX_PAGES = 10
-/** 카페 사이 쉬는 시간. 네이버에 몰아서 요청하지 않게. */
+/** 대상 사이 쉬는 시간. 한 사이트에 몰아서 요청하지 않게. */
 const GAP_MS = 1200
 
 export interface MonitorDeps {
-  fetchJson(url: string): Promise<unknown>
+  net: Net
   store: Store
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }
 
 /**
- * 정해진 간격마다 카페 최신 글을 읽고, 마지막으로 본 글 이후의 글 중 키워드에 걸린 것을 찾는다.
- * 카페를 처음 볼 때는 지금 글들을 기준점으로만 잡고 알리지 않는다(예전 글이 한꺼번에 뜨지 않게).
+ * 정해진 간격마다 감시 대상의 최근 글을 읽고, 마지막으로 본 글 이후의 글 중 키워드에 걸린 것을 찾는다.
+ * 대상을 처음 볼 때는 지금 글들을 기준점으로만 잡고 알리지 않는다(예전 글이 한꺼번에 뜨지 않게).
  *
  * 이벤트: 'hits' (새로 찾은 글 Hit[]), 'state' (MonitorState)
  */
@@ -28,8 +26,8 @@ export class Monitor extends EventEmitter {
   private checking = false
   private lastCheckedAt?: number
   private nextCheckAt?: number
-  private status: Record<string, CafeStatus> = {}
-  loggedIn = false
+  private status: Record<string, TargetStatus> = {}
+  loggedIn = { naver: false, instagram: false }
 
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
@@ -46,7 +44,7 @@ export class Monitor extends EventEmitter {
       checking: this.checking,
       lastCheckedAt: this.lastCheckedAt,
       nextCheckAt: this.nextCheckAt,
-      cafeStatus: this.status,
+      status: this.status,
       loggedIn: this.loggedIn,
     }
   }
@@ -91,26 +89,28 @@ export class Monitor extends EventEmitter {
     this.emitState()
   }
 
-  async checkNow(): Promise<Hit[]> {
+  /** 전부 확인. only 를 주면 그 대상만 (로그인·보안 확인 직후). */
+  async checkNow(only?: string): Promise<Hit[]> {
     if (this.checking) return []
     this.checking = true
     if (this.timer) clearTimeout(this.timer)
     this.emitState()
     const found: Hit[] = []
     try {
-      const cafes = this.deps.store.settings.cafes.filter((c) => c.enabled)
-      for (let i = 0; i < cafes.length; i++) {
+      const targets = this.deps.store.settings.targets.filter((t) => t.enabled && (!only || t.id === only))
+      for (let i = 0; i < targets.length; i++) {
         if (i > 0) await this.sleep(GAP_MS)
-        const cafe = cafes[i]
+        const t = targets[i]
         try {
-          found.push(...(await this.checkCafe(cafe)))
-          this.status[cafe.id] = { state: 'ok', checkedAt: this.now() }
+          found.push(...(await this.checkTarget(t)))
+          this.status[t.id] = { state: 'ok', checkedAt: this.now() }
         } catch (e) {
-          const err = e instanceof NaverApiError ? e : null
-          this.status[cafe.id] = {
+          const opts = e instanceof SourceError ? e.opts : {}
+          this.status[t.id] = {
             state: 'error',
-            message: err?.message ?? (e instanceof Error ? e.message : String(e)),
-            needLogin: err?.needLogin,
+            message: e instanceof Error ? e.message : String(e),
+            needLogin: opts.needLogin,
+            needVerify: opts.needVerify,
             at: this.now(),
           }
         }
@@ -118,7 +118,7 @@ export class Monitor extends EventEmitter {
       }
       const fresh = this.deps.store.addHits(found)
       if (fresh.length) this.emit('hits', fresh)
-      this.lastCheckedAt = this.now()
+      if (!only) this.lastCheckedAt = this.now()
       return fresh
     } finally {
       this.checking = false
@@ -127,45 +127,35 @@ export class Monitor extends EventEmitter {
     }
   }
 
-  /** 카페 한 곳: 마지막으로 본 글 이후의 글을 읽고 걸린 글을 Hit 으로. */
-  async checkCafe(cafe: CafeTarget): Promise<Hit[]> {
+  /** 대상 한 곳: 마지막으로 본 글 이후의 글을 읽고 걸린 글을 Hit 으로. */
+  async checkTarget(t: Target): Promise<Hit[]> {
     const { store } = this.deps
-    const key = cursorKey(cafe)
+    const key = cursorKey(t)
     const cursor = store.getCursor(key)
-
-    const fresh: Article[] = []
-    let top = cursor ?? 0
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const { articles, hasNext } = parseArticles(await this.deps.fetchJson(API.articles(cafe.cafeId, page, PER_PAGE, cafe.menuId)))
-      for (const a of articles) top = Math.max(top, a.articleId)
-      if (cursor === undefined) break // 처음: 기준점만 잡는다
-      const newer = articles.filter((a) => a.articleId > cursor)
-      fresh.push(...newer)
-      // 이 쪽이 전부 새 글이면 더 앞쪽에도 새 글이 있을 수 있다
-      if (newer.length < articles.length || !hasNext) break
-      if (page < MAX_PAGES) await this.sleep(400)
-    }
-    if (top !== cursor) store.setCursor(key, top)
-    if (cursor === undefined) return []
+    const { posts, top } = await readTarget(t, this.deps.net, cursor, this.sleep)
+    if (top > (cursor ?? 0)) store.setCursor(key, top)
+    if (cursor === undefined) return [] // 처음: 기준점만 잡는다
 
     const { keywords, matchWriter } = store.settings
     const kws = cleanKeywords(keywords)
-    const found = this.now()
+    const at = this.now()
+    const seen = new Set<string>()
     const hits: Hit[] = []
-    for (const a of fresh) {
-      const matched = matchArticle(a, kws, matchWriter)
+    for (const p of posts) {
+      if (p.num <= cursor || seen.has(p.postId)) continue
+      seen.add(p.postId)
+      const matched = matchArticle({ subject: p.text ?? p.subject, writer: p.writer }, kws, matchWriter)
       if (!matched) continue
       hits.push({
-        key: `${cafe.cafeId}:${a.articleId}`,
-        cafeId: cafe.cafeId,
-        cafeName: cafe.cafeName,
-        articleId: a.articleId,
-        subject: a.subject,
-        writer: a.writer,
-        menuName: a.menuName,
-        writtenAt: a.writtenAt,
-        foundAt: found,
-        link: articleLink(cafe, a.articleId),
+        key: `${t.kind}:${p.postId}`,
+        kind: t.kind,
+        source: t.name,
+        subject: p.subject,
+        writer: p.writer,
+        menuName: p.menuName,
+        writtenAt: p.writtenAt,
+        foundAt: at,
+        link: p.link,
         matched,
         read: false,
       })

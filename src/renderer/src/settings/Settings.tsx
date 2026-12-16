@@ -5,7 +5,7 @@ import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { cleanKeywords } from '@shared/naver'
-import type { AppSnapshot, BoardMenu, CafeApi, CafeTarget, Settings as S } from '@shared/types'
+import type { AppSnapshot, BoardMenu, CafeApi, LoginSite, Settings as S, Target, TargetKind } from '@shared/types'
 import { ago } from '@/lib/time'
 
 const INTERVALS = ['0', '1', '3', '5', '10', '30'] as const
@@ -21,7 +21,7 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
       <div className="scroll-soft min-h-0 flex-1 overflow-y-auto px-5 pb-10">
         <h1 className="mt-1 mb-6 px-1 text-[28px] font-bold tracking-tight">설정</h1>
 
-        <CafeSection api={api} settings={settings} snap={snap} save={save} />
+        <TargetSection api={api} settings={settings} snap={snap} save={save} />
         <KeywordSection settings={settings} save={save} />
 
         <Section title="확인" footer="수동으로 두면 위젯의 새로고침 버튼을 누를 때만 확인합니다. 네이버에 너무 자주 요청하면 막힐 수 있어 1분보다 짧게는 할 수 없습니다.">
@@ -39,45 +39,57 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
           <ToggleRow label="컴퓨터를 켜면 실행" checked={settings.launchAtLogin} onChange={(v) => save({ launchAtLogin: v })} />
         </Section>
 
-        <Section title="네이버 계정" footer="멤버만 글을 볼 수 있는 카페는 로그인해야 읽힙니다. 로그인 정보는 이 컴퓨터에만 남습니다.">
-          <Row
-            label={monitor.loggedIn ? '로그인됨' : '로그인 안 됨'}
-            icon={
-              <span className={`size-2 rounded-full ${monitor.loggedIn ? 'bg-green' : 'bg-label-3'}`} aria-hidden />
-            }
-          >
-            {monitor.loggedIn ? (
-              <GlassButton size="sm" material="tinted" className="border border-black/10 bg-white text-label" onClick={() => api.logout()}>
-                로그아웃
-              </GlassButton>
-            ) : (
-              <GlassButton size="sm" material="tinted" className="bg-[#03c75a] text-white" onClick={() => api.login()}>
-                네이버 로그인
-              </GlassButton>
-            )}
-          </Row>
+        <Section title="계정" footer="멤버만 보는 카페 게시판과 인스타 계정은 로그인해야 읽힙니다. 인스타는 자주 읽으면 활동 제한이 걸릴 수 있어 업무용 계정을 권장합니다. 로그인 정보는 이 컴퓨터의 앱 안에만 남습니다.">
+          <LoginRow api={api} site="naver" label="네이버" on={monitor.loggedIn.naver} color="bg-[#03c75a]" />
+          <LoginRow api={api} site="instagram" label="인스타그램" on={monitor.loggedIn.instagram} color="bg-[linear-gradient(45deg,#f9a03f,#e1306c,#833ab4)]" />
         </Section>
       </div>
     </div>
   )
 }
 
-// ---------- 카페 ----------
+// ---------- 감시 대상 ----------
 
-function CafeSection({ api, settings, snap, save }: { api: CafeApi; settings: S; snap: AppSnapshot; save: (p: Partial<S>) => void }) {
+const KIND_LABEL: Record<TargetKind, string> = { naver: '네이버 카페', board: '커뮤니티', instagram: '인스타' }
+
+function LoginRow({ api, site, label, on, color }: { api: CafeApi; site: LoginSite; label: string; on: boolean; color: string }) {
+  return (
+    <Row label={label} icon={<span className={`size-2 rounded-full ${on ? 'bg-green' : 'bg-label-3'}`} aria-label={on ? '로그인됨' : '로그인 안 됨'} />}>
+      <span className="text-[13px] text-label-2">{on ? '로그인됨' : ''}</span>
+      {on ? (
+        <GlassButton size="sm" material="tinted" className="border border-black/10 bg-white text-label" onClick={() => api.logout(site)}>
+          로그아웃
+        </GlassButton>
+      ) : (
+        <GlassButton size="sm" material="tinted" className={`${color} text-white`} onClick={() => api.login(site)}>
+          로그인
+        </GlassButton>
+      )}
+    </Row>
+  )
+}
+
+function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: S; snap: AppSnapshot; save: (p: Partial<S>) => void }) {
   const [link, setLink] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
   const [menus, setMenus] = useState<Record<number, BoardMenu[]>>({})
 
   useEffect(() => {
-    for (const c of settings.cafes) {
-      if (menus[c.cafeId]) continue
+    for (const t of settings.targets) {
+      if (t.kind !== 'naver' || !t.cafeId || menus[t.cafeId]) continue
+      const id = t.cafeId
       void api
-        .getMenus(c.cafeId)
-        .then((m) => setMenus((prev) => ({ ...prev, [c.cafeId]: m })))
-        .catch(() => setMenus((prev) => ({ ...prev, [c.cafeId]: [] })))
+        .getMenus(id)
+        .then((m) => setMenus((prev) => ({ ...prev, [id]: m })))
+        .catch(() => setMenus((prev) => ({ ...prev, [id]: [] })))
     }
-  }, [settings.cafes, api, menus])
+  }, [settings.targets, api, menus])
+
+  const same = (a: Target, b: Target) =>
+    a.kind === b.kind &&
+    (a.kind === 'naver' ? a.cafeId === b.cafeId && (a.menuId ?? 0) === (b.menuId ?? 0) : a.kind === 'board' ? a.url === b.url : a.username === b.username)
 
   const add = async () => {
     // 한 줄 입력칸에 여러 줄을 붙이면 줄바꿈이 사라지므로 http 앞에서도 나눈다
@@ -87,36 +99,40 @@ function CafeSection({ api, settings, snap, save }: { api: CafeApi; settings: S;
       .filter(Boolean)
     if (!lines.length) return
     setError('')
-    const added: CafeTarget[] = []
+    setNotice('')
+    setBusy(true)
+    const added: Target[] = []
     const failed: string[] = []
+    const warnings: string[] = []
     const retry: string[] = []
     for (const l of lines) {
-      const r = await api.resolveCafe(l)
+      const r = await api.resolveTarget(l)
       if (!r.ok) {
         failed.push(`${l}: ${r.message}`)
         retry.push(l)
         continue
       }
-      const all = [...settings.cafes, ...added]
-      if (all.some((c) => c.cafeId === r.cafe.cafeId && (c.menuId ?? 0) === (r.cafe.menuId ?? 0))) {
-        failed.push(`${r.cafe.cafeName}${r.cafe.menuName ? ` · ${r.cafe.menuName}` : ''}: 이미 추가한 카페입니다`)
+      if ([...settings.targets, ...added].some((t) => same(t, r.target))) {
+        failed.push(`${r.target.name}${r.target.menuName ? ` · ${r.target.menuName}` : ''}: 이미 추가했습니다`)
         continue
       }
-      added.push(r.cafe)
-      setMenus((prev) => ({ ...prev, [r.cafe.cafeId]: r.menus }))
+      if (r.warning) warnings.push(r.warning)
+      added.push(r.target)
+      if (r.target.cafeId) setMenus((prev) => ({ ...prev, [r.target.cafeId!]: r.menus }))
     }
-    if (added.length) save({ cafes: [...settings.cafes, ...added] })
+    if (added.length) save({ targets: [...settings.targets, ...added] })
+    setBusy(false)
     setLink(retry.join(', '))
     setError(failed.join('\n'))
+    setNotice(added.length ? [`${added.length}곳을 추가했습니다.`, ...warnings].join('\n') : '')
   }
 
-  const update = (id: string, patch: Partial<CafeTarget>) =>
-    save({ cafes: settings.cafes.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
+  const update = (id: string, patch: Partial<Target>) => save({ targets: settings.targets.map((t) => (t.id === id ? { ...t, ...patch } : t)) })
 
   return (
     <Section
-      title="카페"
-      footer="카페 주소, 게시판 링크, 글 링크 아무거나 붙여 넣으면 됩니다. 여러 개는 한 번에 붙여 넣어도 됩니다. 처음 추가한 카페는 지금 있는 글을 기준으로 삼고, 그 뒤에 올라온 글부터 알립니다."
+      title="감시할 곳"
+      footer="네이버 카페(주소 · 게시판 · 글 링크), 커뮤니티 게시판 목록 링크, 인스타 계정 링크를 아무거나 붙여 넣으면 됩니다. 여러 개는 한 번에 붙여 넣어도 됩니다. 처음 추가한 곳은 지금 있는 글을 기준으로 삼고, 그 뒤에 올라온 글부터 알립니다."
       plain
     >
       <form
@@ -129,70 +145,87 @@ function CafeSection({ api, settings, snap, save }: { api: CafeApi; settings: S;
         <GlassInput
           material="tinted"
           className="w-full flex-1 bg-white"
-          placeholder="https://cafe.naver.com/…"
+          placeholder="카페 · 커뮤니티 게시판 · 인스타 링크"
           value={link}
           onChange={(e) => setLink(e.currentTarget.value)}
           clearLabel="지우기"
-          aria-label="카페 링크"
+          aria-label="링크"
+          disabled={busy}
         />
-        <GlassButton type="submit" material="tinted" className="bg-accent text-white" disabled={!link.trim()}>
-          추가
+        <GlassButton type="submit" material="tinted" className="bg-accent text-white" disabled={!link.trim() || busy}>
+          {busy ? '확인 중' : '추가'}
         </GlassButton>
       </form>
-      {error && (
-        <div className="mb-3 flex gap-2 rounded-xl bg-red/10 px-3 py-2 text-[12px] leading-snug whitespace-pre-line text-[#c4271b]">
-          <HugeiconsIcon icon={Alert02Icon} className="mt-px size-4 shrink-0" />
-          {error}
-        </div>
-      )}
+      {error && <Banner tone="error">{error}</Banner>}
+      {notice && <Banner tone="info">{notice}</Banner>}
 
-      {settings.cafes.length > 0 && (
+      {settings.targets.length > 0 && (
         <Card>
-          {settings.cafes.map((c) => {
-            const st = snap.monitor.cafeStatus[c.id]
-            const list = menus[c.cafeId]
+          {settings.targets.map((t) => {
+            const st = snap.monitor.status[t.id]
+            const list = t.cafeId ? menus[t.cafeId] : undefined
             return (
-              <div key={c.id} className="flex items-center gap-3 px-4 py-3">
+              <div key={t.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className={`truncate text-[15px] font-medium ${c.enabled ? '' : 'text-label-3'}`}>{c.cafeName}</span>
+                    <span className="shrink-0 rounded-md bg-black/5 px-1.5 py-px text-[11px] font-medium text-label-2">{KIND_LABEL[t.kind]}</span>
+                    <span className={`truncate text-[15px] font-medium ${t.enabled ? '' : 'text-label-3'}`}>{t.name}</span>
                     {st?.state === 'ok' && (
                       <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-3.5 shrink-0 text-green" aria-label={`${ago(st.checkedAt)} 확인`} />
                     )}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 text-[12px] text-label-2">
-                    <select
-                      aria-label={`${c.cafeName} 게시판`}
-                      className="max-w-[220px] cursor-pointer truncate rounded-md bg-transparent py-0.5 pr-1 outline-none hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-accent/50"
-                      value={c.menuId ?? 0}
-                      onChange={(e) => {
-                        const id = Number(e.currentTarget.value)
-                        const m = list?.find((x) => x.menuId === id)
-                        update(c.id, { menuId: id || undefined, menuName: m?.menuName })
-                      }}
-                    >
-                      <option value={0}>전체 게시판</option>
-                      {c.menuId && !list?.some((m) => m.menuId === c.menuId) && <option value={c.menuId}>{c.menuName}</option>}
-                      {list?.map((m) => (
-                        <option key={m.menuId} value={m.menuId}>
-                          {m.menuName}
-                        </option>
-                      ))}
-                    </select>
-                    <span>·</span>
-                    <span className="truncate">cafe.naver.com/{c.cafeUrl}</span>
+                    {t.kind === 'naver' ? (
+                      <>
+                        <select
+                          aria-label={`${t.name} 게시판`}
+                          className="max-w-[200px] cursor-pointer truncate rounded-md bg-transparent py-0.5 pr-1 outline-none hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-accent/50"
+                          value={t.menuId ?? 0}
+                          onChange={(e) => {
+                            const id = Number(e.currentTarget.value)
+                            const m = list?.find((x) => x.menuId === id)
+                            update(t.id, { menuId: id || undefined, menuName: m?.menuName })
+                          }}
+                        >
+                          <option value={0}>전체 게시판</option>
+                          {t.menuId && !list?.some((m) => m.menuId === t.menuId) && <option value={t.menuId}>{t.menuName}</option>}
+                          {list?.map((m) => (
+                            <option key={m.menuId} value={m.menuId}>
+                              {m.menuName}
+                            </option>
+                          ))}
+                        </select>
+                        <span>·</span>
+                        <span className="truncate">cafe.naver.com/{t.cafeUrl}</span>
+                      </>
+                    ) : (
+                      <span className="truncate" title={t.url ?? t.inputUrl}>
+                        {t.kind === 'board' ? (t.url ?? '').replace(/^https?:\/\/(www\.)?/, '') : `instagram.com/${t.username}`}
+                      </span>
+                    )}
                   </div>
                   {st?.state === 'error' && (
                     <div className="mt-1 text-[12px] text-[#c4271b]">
                       {st.message}
-                      {st.needLogin && !snap.monitor.loggedIn && ' 아래에서 네이버 로그인을 해 주세요.'}
+                      {st.needLogin && t.kind === 'naver' && !snap.monitor.loggedIn.naver && ' 아래에서 네이버 로그인을 해 주세요.'}
                     </div>
                   )}
                 </div>
-                <Switch size="sm" label="" color="#ff6a00" checked={c.enabled} onChange={(v) => update(c.id, { enabled: v })} />
+                {t.kind !== 'naver' && (
+                  <GlassButton
+                    size="sm"
+                    material="tinted"
+                    className={st?.state === 'error' && (st.needVerify || st.needLogin) ? 'bg-accent text-white' : 'border border-black/10 bg-white text-label'}
+                    onClick={() => api.openInApp(t.id)}
+                    title="앱 안 창으로 열어 로그인이나 보안 확인을 합니다. 창을 닫으면 다시 확인합니다"
+                  >
+                    열기
+                  </GlassButton>
+                )}
+                <Switch size="sm" label="" color="#ff6a00" checked={t.enabled} onChange={(v) => update(t.id, { enabled: v })} />
                 <button
-                  aria-label={`${c.cafeName} 삭제`}
-                  onClick={() => save({ cafes: settings.cafes.filter((x) => x.id !== c.id) })}
+                  aria-label={`${t.name} 삭제`}
+                  onClick={() => save({ targets: settings.targets.filter((x) => x.id !== t.id) })}
                   className="grid size-8 place-items-center rounded-full text-label-3 transition hover:bg-red/10 hover:text-red"
                 >
                   <HugeiconsIcon icon={Delete02Icon} className="size-4" />
@@ -203,6 +236,16 @@ function CafeSection({ api, settings, snap, save }: { api: CafeApi; settings: S;
         </Card>
       )}
     </Section>
+  )
+}
+
+function Banner({ tone, children }: { tone: 'error' | 'info'; children: ReactNode }) {
+  const style = tone === 'error' ? 'bg-red/10 text-[#c4271b]' : 'bg-accent/10 text-accent-ink'
+  return (
+    <div className={`mb-3 flex gap-2 rounded-xl px-3 py-2 text-[12px] leading-snug whitespace-pre-line ${style}`}>
+      <HugeiconsIcon icon={tone === 'error' ? Alert02Icon : CheckmarkCircle02Icon} className="mt-px size-4 shrink-0" />
+      <span>{children}</span>
+    </div>
   )
 }
 
@@ -218,7 +261,7 @@ function KeywordSection({ settings, save }: { settings: S; save: (p: Partial<S>)
   return (
     <Section
       title="키워드"
-      footer="띄어쓰기와 대소문자는 무시합니다. 키워드가 하나도 없으면 모든 새 글을 알립니다. 체험단 닉네임을 넣으면 그 사람이 쓴 글을 찾을 수 있습니다."
+      footer="띄어쓰기와 대소문자는 무시합니다. 키워드가 하나도 없으면 모든 새 글을 알립니다. 체험단 닉네임을 넣으면 그 사람이 쓴 글을 찾을 수 있습니다. 인스타는 캡션 전체(해시태그 포함)를 검사합니다."
       plain
     >
       <form

@@ -14,7 +14,7 @@ const api: CafeApi = {
     return () => ipcRenderer.removeListener('snapshot', listener)
   },
   saveSettings: call('saveSettings') as CafeApi['saveSettings'],
-  resolveCafe: call('resolveCafe') as CafeApi['resolveCafe'],
+  resolveTarget: call('resolveTarget') as CafeApi['resolveTarget'],
   getMenus: call('getMenus') as CafeApi['getMenus'],
   checkNow: call('checkNow') as CafeApi['checkNow'],
   openLink: call('openLink') as CafeApi['openLink'],
@@ -25,6 +25,7 @@ const api: CafeApi = {
   hideWidget: call('hideWidget') as CafeApi['hideWidget'],
   login: call('login') as CafeApi['login'],
   logout: call('logout') as CafeApi['logout'],
+  openInApp: call('openInApp') as CafeApi['openInApp'],
   closeWindow: call('closeWindow') as CafeApi['closeWindow'],
 }
 

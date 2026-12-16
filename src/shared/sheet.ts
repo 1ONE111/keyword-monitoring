@@ -34,7 +34,7 @@ export const SHEET_COLUMNS: SheetColumn[] = [
  */
 export const EXTRA_COLUMNS = {
   dateTime: { label: '작성 일시', value: (h) => formatDateTime(h.writtenAt || h.foundAt) },
-  cafe: { label: '카페', value: (h) => h.cafeName },
+  source: { label: '출처', value: (h) => h.source },
   board: { label: '게시판', value: (h) => h.menuName },
   writer: { label: '작성자', value: (h) => h.writer },
   keyword: { label: '키워드', value: (h) => h.matched.join(', ') },

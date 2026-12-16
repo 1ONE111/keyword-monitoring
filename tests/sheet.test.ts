@@ -4,9 +4,8 @@ import type { Hit } from '@shared/types'
 
 const hit = (over: Partial<Hit>): Hit => ({
   key: 'k',
-  cafeId: 1,
-  cafeName: '카페',
-  articleId: 1,
+  kind: 'naver',
+  source: '카페',
   subject: '제목',
   writer: '작성자',
   menuName: '게시판',

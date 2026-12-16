@@ -9,13 +9,15 @@ import {
   ipcMain,
   nativeImage,
   screen,
-  session,
   shell,
-  type Session,
 } from 'electron'
-import { API, parseCafeLink, parseGate, parseMenus } from '@shared/naver'
-import type { AppSnapshot, BoardMenu, CafeTarget, Hit, Settings } from '@shared/types'
+import { API, parseGate, parseMenus } from '@shared/naver'
+import { extractPosts, pageTitle } from '@shared/board'
+import { classifyLink, communityName } from '@shared/sites'
+import type { AppSnapshot, BoardMenu, Hit, LoginSite, ResolveResult, Settings, Target } from '@shared/types'
 import { Monitor } from './monitor'
+import { forgetWindowNeed, initSessions, isLoggedIn, login as loginWindow, logout as clearLogin, net, openVisible, sessionFor } from './net'
+import { SourceError } from './sources'
 import { Store } from './store'
 
 const APP_ID = 'com.sparkle.keyword-monitoring'
@@ -27,63 +29,78 @@ app.setAppUserModelId(APP_ID) // 윈도우 알림에 필요
 
 let store: Store
 let monitor: Monitor
-let naver: Session
 let widget: BrowserWindow | null = null
 let settingsWin: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
 
-// ---------- 네이버 요청 ----------
+// ---------- 감시 대상 추가 ----------
 
-/** 로그인 쿠키가 들어 있는 세션으로 요청한다. 멤버 공개 게시판도 읽힌다. */
-async function fetchJson(url: string): Promise<unknown> {
-  const res = await naver.fetch(url, {
-    headers: { Referer: 'https://cafe.naver.com/', Accept: 'application/json, text/plain, */*' },
-  })
-  const text = await res.text()
+const newId = (prefix: string | number) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+
+/** 붙여 넣은 링크 하나를 감시 대상으로. 네이버 카페 · 인스타 계정 · 커뮤니티 게시판을 알아서 구분한다. */
+async function resolveTarget(input: string): Promise<ResolveResult> {
+  const inputUrl = input.trim()
   try {
-    return JSON.parse(text)
-  } catch {
-    throw new Error(`네이버 응답이 올바르지 않습니다 (HTTP ${res.status})`)
-  }
-}
-
-async function isLoggedIn(): Promise<boolean> {
-  const cookies = await naver.cookies.get({ domain: '.naver.com', name: 'NID_AUT' })
-  return cookies.length > 0
-}
-
-async function resolveCafe(input: string): Promise<{ ok: true; cafe: CafeTarget; menus: BoardMenu[] } | { ok: false; message: string }> {
-  try {
-    let link = input.trim()
+    let kind = classifyLink(inputUrl)
     // naver.me 단축 링크는 따라가서 실제 주소를 얻는다
-    if (/^(https?:\/\/)?naver\.me\//i.test(link)) {
-      const res = await naver.fetch(/^https?:/i.test(link) ? link : `https://${link}`)
-      link = res.url
+    if (kind?.kind === 'naver-short') {
+      const res = await sessionFor('naver').fetch(kind.url)
+      kind = classifyLink(res.url)
     }
-    const parsed = parseCafeLink(link)
-    if (!parsed) return { ok: false, message: '네이버 카페 링크가 아닙니다' }
-    const info = parseGate(await fetchJson(parsed.cafeUrl ? API.gateByUrl(parsed.cafeUrl) : API.gateById(parsed.cafeId!)))
-    let menus: BoardMenu[] = []
+    if (!kind || kind.kind === 'naver-short') return { ok: false, message: '알 수 없는 링크입니다' }
+
+    if (kind.kind === 'naver') {
+      const parsed = kind.parsed
+      const info = parseGate(await net.naverJson(parsed.cafeUrl ? API.gateByUrl(parsed.cafeUrl) : API.gateById(parsed.cafeId!)))
+      let menus: BoardMenu[] = []
+      try {
+        menus = parseMenus(await net.naverJson(API.menus(info.cafeId)))
+      } catch {
+        // 게시판 목록을 못 읽어도 카페 전체 감시는 된다
+      }
+      const menu = parsed.menuId ? menus.find((m) => m.menuId === parsed.menuId) : undefined
+      return {
+        ok: true,
+        menus,
+        target: {
+          id: newId(info.cafeId),
+          kind: 'naver',
+          inputUrl,
+          name: info.cafeName,
+          enabled: true,
+          cafeId: info.cafeId,
+          cafeUrl: info.cafeUrl,
+          menuId: parsed.menuId,
+          menuName: menu?.menuName ?? (parsed.menuId ? `게시판 ${parsed.menuId}` : undefined),
+        },
+      }
+    }
+
+    if (kind.kind === 'instagram') {
+      const loggedIn = await isLoggedIn('instagram')
+      return {
+        ok: true,
+        menus: [],
+        target: { id: newId('ig'), kind: 'instagram', inputUrl, name: `@${kind.username}`, enabled: true, username: kind.username },
+        warning: loggedIn ? undefined : '인스타는 로그인해야 안정적으로 읽힙니다. 아래에서 인스타그램 로그인을 해 주세요',
+      }
+    }
+
+    // 커뮤니티 게시판: 한 번 읽어서 글 목록이 보이는지 확인
+    const url = kind.url
+    const base: Target = { id: newId('b'), kind: 'board', inputUrl, url, name: communityName(url) ?? new URL(url).hostname, enabled: true }
     try {
-      menus = parseMenus(await fetchJson(API.menus(info.cafeId)))
-    } catch {
-      // 게시판 목록을 못 읽어도 카페 전체 감시는 된다
-    }
-    const menu = parsed.menuId ? menus.find((m) => m.menuId === parsed.menuId) : undefined
-    return {
-      ok: true,
-      menus,
-      cafe: {
-        id: `${info.cafeId}-${Date.now().toString(36)}`,
-        inputUrl: input.trim(),
-        cafeId: info.cafeId,
-        cafeUrl: info.cafeUrl,
-        cafeName: info.cafeName,
-        menuId: parsed.menuId,
-        menuName: menu?.menuName ?? (parsed.menuId ? `게시판 ${parsed.menuId}` : undefined),
-        enabled: true,
-      },
+      const html = await net.page(url)
+      const posts = extractPosts(html, url)
+      if (!communityName(url)) base.name = pageTitle(html) || base.name
+      if (!posts.length) return { ok: false, message: '이 페이지에서 글 목록을 찾지 못했습니다. 게시판 목록 페이지 링크를 넣어 주세요' }
+      return { ok: true, menus: [], target: base }
+    } catch (e) {
+      if (e instanceof SourceError && e.opts.needVerify) {
+        return { ok: true, menus: [], target: base, warning: `${base.name}: 보안 확인이 필요합니다. 목록에서 [열기]를 눌러 한 번 통과해 주세요` }
+      }
+      throw e
     }
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) }
@@ -181,42 +198,32 @@ function openSettings() {
   settingsWin.on('closed', () => (settingsWin = null))
 }
 
-/** 네이버 로그인 창. 로그인 쿠키(NID_AUT)가 생기면 닫는다. */
-function login(): Promise<boolean> {
-  return new Promise((resolve) => {
-    const win = new BrowserWindow({
-      width: 460,
-      height: 680,
-      title: '네이버 로그인',
-      parent: settingsWin ?? undefined,
-      modal: !!settingsWin,
-      autoHideMenuBar: true,
-      webPreferences: { session: naver, contextIsolation: true, sandbox: true },
-    })
-    let done = false
-    const finish = async (ok: boolean) => {
-      if (done) return
-      done = true
-      naver.cookies.removeListener('changed', onCookie)
-      monitor.loggedIn = await isLoggedIn()
-      broadcast()
-      if (!win.isDestroyed()) win.close()
-      resolve(ok)
-      if (ok) void monitor.checkNow()
-    }
-    const onCookie = (_e: unknown, cookie: Electron.Cookie, _cause: string, removed: boolean) => {
-      if (!removed && cookie.name === 'NID_AUT') setTimeout(() => void finish(true), 800)
-    }
-    naver.cookies.on('changed', onCookie)
-    win.on('closed', () => void finish(false))
-    void win.loadURL('https://nid.naver.com/nidlogin.login?mode=form&url=https%3A%2F%2Fcafe.naver.com%2F')
-  })
+async function refreshLogin() {
+  monitor.loggedIn = { naver: await isLoggedIn('naver'), instagram: await isLoggedIn('instagram') }
+  broadcast()
 }
 
-async function logout() {
-  await naver.clearStorageData({ storages: ['cookies'] })
-  monitor.loggedIn = false
-  broadcast()
+async function login(site: LoginSite) {
+  const ok = await loginWindow(site, settingsWin)
+  await refreshLogin()
+  if (ok) void monitor.checkNow()
+  return ok
+}
+
+async function logout(site: LoginSite) {
+  await clearLogin(site)
+  await refreshLogin()
+}
+
+/** 커뮤니티·인스타를 보이는 창으로 열어 사람이 로그인·보안 확인을 하게 하고, 닫으면 그 대상만 다시 확인한다. */
+async function openInApp(targetId: string) {
+  const t = store.settings.targets.find((x) => x.id === targetId)
+  if (!t || t.kind === 'naver') return
+  const url = t.kind === 'board' ? t.url! : `https://www.instagram.com/${t.username}/`
+  await openVisible(url, t.kind === 'instagram' ? 'instagram' : 'web', settingsWin)
+  forgetWindowNeed(url)
+  await refreshLogin()
+  void monitor.checkNow(t.id)
 }
 
 // ---------- 상태 전달 ----------
@@ -246,15 +253,15 @@ function notify(hits: Hit[]) {
   }
   if (hits.length <= 3) {
     for (const h of hits) {
-      show(`새 글 · ${h.cafeName}`, h.subject, () => {
+      show(`새 글 · ${h.source}`, h.subject, () => {
         void shell.openExternal(h.link)
         store.markRead([h.key])
         broadcast()
       })
     }
   } else {
-    const cafes = [...new Set(hits.map((h) => h.cafeName))].join(', ')
-    show(`새 글 ${hits.length}개`, `${cafes}\n${hits[0].subject}`, showWidget)
+    const sources = [...new Set(hits.map((h) => h.source))].join(', ')
+    show(`새 글 ${hits.length}개`, `${sources}\n${hits[0].subject}`, showWidget)
   }
 }
 
@@ -294,9 +301,10 @@ function applySettings(prev: Settings, next: Settings) {
     app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
   }
   if (prev.intervalMin !== next.intervalMin) monitor.reschedule()
-  // 카페가 새로 들어오면 바로 기준점을 잡는다
-  const before = new Set(prev.cafes.map((c) => `${c.cafeId}:${c.menuId ?? 0}:${c.enabled}`))
-  if (next.cafes.some((c) => !before.has(`${c.cafeId}:${c.menuId ?? 0}:${c.enabled}`))) void monitor.checkNow()
+  // 대상이 새로 들어오거나 다시 켜지면 바로 기준점을 잡는다
+  const sig = (t: Target) => `${t.id}:${t.menuId ?? 0}:${t.enabled}`
+  const before = new Set(prev.targets.map(sig))
+  if (next.targets.some((t) => t.enabled && !before.has(sig(t)))) void monitor.checkNow()
 }
 
 function registerIpc() {
@@ -308,13 +316,14 @@ function registerIpc() {
     broadcast()
     return next
   })
-  ipcMain.handle('resolveCafe', (_e, url: string) => resolveCafe(url))
-  ipcMain.handle('getMenus', async (_e, cafeId: number) => parseMenus(await fetchJson(API.menus(cafeId))))
+  ipcMain.handle('resolveTarget', (_e, url: string) => resolveTarget(url))
+  ipcMain.handle('getMenus', async (_e, cafeId: number) => parseMenus(await net.naverJson(API.menus(cafeId))))
   ipcMain.handle('checkNow', async () => {
     await monitor.checkNow()
   })
   ipcMain.handle('openLink', async (_e, url: string) => {
-    if (/^https:\/\/(m\.)?cafe\.naver\.com\//.test(url)) await shell.openExternal(url)
+    // 찾은 글 링크만 기본 브라우저로 연다
+    if (/^https?:\/\//.test(url) && store.hits.some((h) => h.link === url)) await shell.openExternal(url)
   })
   ipcMain.handle('markRead', (_e, keys: string[] | 'all') => {
     store.markRead(keys)
@@ -327,8 +336,9 @@ function registerIpc() {
   ipcMain.handle('copyText', (_e, text: string) => clipboard.writeText(text))
   ipcMain.handle('openSettings', () => openSettings())
   ipcMain.handle('hideWidget', () => widget?.hide())
-  ipcMain.handle('login', () => login())
-  ipcMain.handle('logout', () => logout())
+  ipcMain.handle('login', (_e, site: LoginSite) => login(site))
+  ipcMain.handle('logout', (_e, site: LoginSite) => logout(site))
+  ipcMain.handle('openInApp', (_e, id: string) => openInApp(id))
   ipcMain.handle('closeWindow', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
 }
 
@@ -339,12 +349,10 @@ app.on('window-all-closed', () => {})
 
 void app.whenReady().then(async () => {
   store = new Store(join(app.getPath('userData'), 'data.json'))
-  naver = session.fromPartition('persist:naver')
-  // "Electron/..." 이 붙은 브라우저 정보는 빼고 보낸다
-  naver.setUserAgent(naver.getUserAgent().replace(/\s(Electron|keyword-monitoring|키워드 모니터링)\/\S+/g, ''))
+  initSessions()
 
-  monitor = new Monitor({ fetchJson, store })
-  monitor.loggedIn = await isLoggedIn()
+  monitor = new Monitor({ net, store })
+  monitor.loggedIn = { naver: await isLoggedIn('naver'), instagram: await isLoggedIn('instagram') }
   monitor.on('state', broadcast)
   monitor.on('hits', (hits: Hit[]) => {
     notify(hits)
@@ -355,7 +363,7 @@ void app.whenReady().then(async () => {
   createTray()
   createWidget()
   screen.on('display-metrics-changed', () => widget?.setBounds(widgetBounds()))
-  if (!store.settings.cafes.length) openSettings()
+  if (!store.settings.targets.length) openSettings()
   monitor.start()
   if (isDev) widget?.webContents.openDevTools({ mode: 'detach' })
 })

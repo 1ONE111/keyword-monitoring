@@ -20,11 +20,11 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
   useTick()
   const { settings, hits, monitor } = snap
   const unread = hits.filter((h) => !h.read)
-  const errors = settings.cafes
-    .filter((c) => c.enabled)
-    .flatMap((c) => {
-      const s = monitor.cafeStatus[c.id]
-      return s?.state === 'error' ? [{ cafe: c, status: s }] : []
+  const errors = settings.targets
+    .filter((t) => t.enabled)
+    .flatMap((t) => {
+      const s = monitor.status[t.id]
+      return s?.state === 'error' ? [{ target: t, status: s }] : []
     })
   const [copied, setCopied] = useState(false)
 
@@ -35,7 +35,7 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
     setTimeout(() => setCopied(false), 1800)
   }
 
-  const activeCafes = settings.cafes.filter((c) => c.enabled).length
+  const activeCafes = settings.targets.filter((t) => t.enabled).length
 
   return (
     <div className="h-full p-2.5">
@@ -74,18 +74,18 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
           >
             <HugeiconsIcon icon={Alert02Icon} className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">
-              <b className="font-semibold">{errors[0].cafe.cafeName}</b> · {errors[0].status.state === 'error' && errors[0].status.message}
+              <b className="font-semibold">{errors[0].target.name}</b> · {errors[0].status.state === 'error' && errors[0].status.message}
               {errors.length > 1 && ` 외 ${errors.length - 1}곳`}
             </span>
-            {errors.some((e) => e.status.state === 'error' && e.status.needLogin) && !monitor.loggedIn && (
-              <span className="shrink-0 font-semibold">로그인</span>
+            {errors.some((e) => e.status.state === 'error' && (e.status.needLogin || e.status.needVerify)) && (
+              <span className="shrink-0 font-semibold">확인하기</span>
             )}
           </button>
         )}
 
         <main className="scroll-soft min-h-0 flex-1 overflow-y-auto px-2 pb-1">
           {hits.length === 0 ? (
-            <Empty hasCafes={!!settings.cafes.length} keywords={settings.keywords.length} cafes={activeCafes} onSettings={() => void api.openSettings()} />
+            <Empty hasCafes={!!settings.targets.length} keywords={settings.keywords.length} cafes={activeCafes} onSettings={() => void api.openSettings()} />
           ) : (
             <HitList hits={hits} api={api} onCopy={(h) => void copy([h])} />
           )}
@@ -137,13 +137,13 @@ function StatusLine({ snap, errorCount, activeCafes }: { snap: AppSnapshot; erro
   let text = settings.intervalMin > 0 ? `${settings.intervalMin}분마다 · ${last}` : `수동 · ${last}`
   if (!activeCafes) {
     dot = 'bg-label-3'
-    text = '감시 중인 카페 없음'
+    text = '감시 중인 곳 없음'
   } else if (monitor.checking) {
     dot = 'bg-accent pulse-dot'
-    text = `카페 ${activeCafes}곳 확인 중…`
+    text = `${activeCafes}곳 확인 중…`
   } else if (errorCount) {
     dot = 'bg-red'
-    text = `카페 ${errorCount}곳 확인 실패`
+    text = `${errorCount}곳 확인 실패`
   }
   return (
     <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-label-2">
@@ -194,10 +194,10 @@ function HitRow({ hit, api, onCopy }: { hit: Hit; api: CafeApi; onCopy: () => vo
         <span className={`mt-[7px] size-2 shrink-0 rounded-full ${hit.read ? 'bg-transparent' : 'bg-accent'}`} />
         <span className="min-w-0 flex-1 pr-7">
           <span className="flex items-center gap-1 text-[12px] text-label-2">
-            <span className="truncate font-medium text-label/80">{hit.cafeName}</span>
+            <span className="truncate font-medium text-label/80">{hit.source}</span>
             <span>·</span>
             <span className="shrink-0">{ago(hit.writtenAt || hit.foundAt)}</span>
-            {hit.writer && (
+            {hit.writer && hit.writer !== hit.source && (
               <>
                 <span>·</span>
                 <span className="truncate">{hit.writer}</span>
@@ -242,15 +242,15 @@ function Empty({ hasCafes, keywords, cafes, onSettings }: { hasCafes: boolean; k
         <>
           <div className="text-[15px] font-semibold">아직 새 글이 없어요</div>
           <div className="text-[13px] leading-relaxed text-label-2">
-            카페 {cafes}곳 · {keywords ? `키워드 ${keywords}개` : '모든 새 글'}를 지켜보는 중입니다.
+            {cafes}곳 · {keywords ? `키워드 ${keywords}개` : '모든 새 글'}를 지켜보는 중입니다.
             <br />
             새 글이 올라오면 여기와 알림으로 알려 드려요.
           </div>
         </>
       ) : (
         <>
-          <div className="text-[15px] font-semibold">지켜볼 카페를 추가하세요</div>
-          <div className="text-[13px] leading-relaxed text-label-2">카페 링크와 키워드를 넣으면 새 글을 찾아 알려 드려요.</div>
+          <div className="text-[15px] font-semibold">지켜볼 곳을 추가하세요</div>
+          <div className="text-[13px] leading-relaxed text-label-2">네이버 카페 · 커뮤니티 게시판 · 인스타 계정 링크와 키워드를 넣으면 새 글을 찾아 알려 드려요.</div>
           <GlassButton material="tinted" className="mt-1 bg-accent text-white" onClick={onSettings}>
             설정 열기
           </GlassButton>

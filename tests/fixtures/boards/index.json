@@ -1,0 +1,34 @@
+{
+ "ygosu": {
+  "url": "https://ygosu.com/board/yeobgi",
+  "contentType": "text/html; charset=utf-8"
+ },
+ "dogdrip": {
+  "url": "https://www.dogdrip.net/dogdrip",
+  "contentType": "text/html; charset=UTF-8"
+ },
+ "humoruniv": {
+  "url": "https://web.humoruniv.com/board/humor/list.html?table=pds",
+  "contentType": "text/html"
+ },
+ "slrclub": {
+  "url": "https://www.slrclub.com/bbs/zboard.php?id=free",
+  "contentType": "text/html; charset=UTF-8"
+ },
+ "bobaedream": {
+  "url": "https://www.bobaedream.co.kr/list?code=freeb",
+  "contentType": "text/html"
+ },
+ "inven": {
+  "url": "https://www.inven.co.kr/board/webzine/2097",
+  "contentType": "text/html; charset=UTF-8"
+ },
+ "gasengi": {
+  "url": "https://www.gasengi.com/main/board.php?bo_table=commu08",
+  "contentType": "text/html; charset=utf-8"
+ },
+ "instiz": {
+  "url": "https://www.instiz.net/pt",
+  "contentType": "text/html; charset=UTF-8"
+ }
+}
