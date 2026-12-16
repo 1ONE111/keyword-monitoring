@@ -20,6 +20,8 @@ const api: CafeApi = {
   openLink: call('openLink') as CafeApi['openLink'],
   markRead: call('markRead') as CafeApi['markRead'],
   clearHits: call('clearHits') as CafeApi['clearHits'],
+  removeHits: call('removeHits') as CafeApi['removeHits'],
+  resetAll: call('resetAll') as CafeApi['resetAll'],
   copyText: call('copyText') as CafeApi['copyText'],
   openSettings: call('openSettings') as CafeApi['openSettings'],
   hideWidget: call('hideWidget') as CafeApi['hideWidget'],

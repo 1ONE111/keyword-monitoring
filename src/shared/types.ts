@@ -133,7 +133,12 @@ export interface CafeApi {
   checkNow(): Promise<void>
   openLink(url: string): Promise<void>
   markRead(keys: string[] | 'all'): Promise<void>
+  /** 위젯 목록 비우기 (다시 찾지 않음) */
   clearHits(): Promise<void>
+  /** 몇 개만 목록에서 빼기 */
+  removeHits(keys: string[]): Promise<void>
+  /** 찾은 글 · 확인 위치를 모두 지우고 「찾는 기간」부터 다시 찾기 */
+  resetAll(): Promise<void>
   copyText(text: string): Promise<void>
   openSettings(): Promise<void>
   hideWidget(): Promise<void>

@@ -243,6 +243,20 @@ describe('Monitor · 공통', () => {
     expect(again.settings.keywords).toEqual(['체험단'])
   })
 
+  it('removes single hits, clears the list, and starts over from the start date', async () => {
+    const { fake, monitor, store } = setup([cafe])
+    fake.addCafe('체험단 1')
+    fake.addCafe('체험단 2')
+    const hits = await monitor.checkNow()
+    expect(hits).toHaveLength(2)
+    store.removeHits([hits[0].key])
+    expect(store.hits).toHaveLength(1)
+    store.clearHits()
+    expect(await monitor.checkNow()).toEqual([]) // 비운 글은 다시 뜨지 않는다
+    store.resetCursors()
+    expect(await monitor.checkNow()).toHaveLength(2) // 다시 찾기
+  })
+
   it('moves data saved by the first version (naver only)', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'km-')), 'data.json')
     writeFileSync(

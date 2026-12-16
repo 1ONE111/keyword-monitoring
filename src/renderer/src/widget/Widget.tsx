@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   Alert02Icon,
+  Cancel01Icon,
   Copy01Icon,
+  Delete02Icon,
   MinusSignIcon,
   Notification03Icon,
   RefreshIcon,
   Settings02Icon,
   Tick02Icon,
-  TickDouble02Icon,
 } from '@hugeicons/core-free-icons'
 import { Button, IconButton } from '@/components/ui'
 import { toTsv } from '@shared/sheet'
@@ -27,6 +28,17 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
       return s?.state === 'error' ? [{ target: t, status: s }] : []
     })
   const [copied, setCopied] = useState(false)
+  // 비우기는 한 번 더 눌러야 실행 (실수 방지)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const clear = () => {
+    if (!confirmClear) {
+      setConfirmClear(true)
+      setTimeout(() => setConfirmClear(false), 3000)
+      return
+    }
+    setConfirmClear(false)
+    void api.clearHits()
+  }
 
   const copy = async (list: Hit[]) => {
     await api.copyText(toTsv(list))
@@ -96,8 +108,15 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
             <Button variant="tinted" className="flex-1" icon={<HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} />} onClick={() => copy(unread.length ? unread : hits)}>
               {copied ? '복사됨 · 시트에 붙여넣기' : unread.length ? `새 글 ${unread.length}개 복사` : `전체 ${hits.length}개 복사`}
             </Button>
-            <Button variant="gray" aria-label="모두 읽음" title="모두 읽음" className="w-9 !px-0" disabled={!unread.length} onClick={() => void api.markRead('all')}>
-              <HugeiconsIcon icon={TickDouble02Icon} />
+            <Button
+              variant="gray"
+              aria-label="목록 비우기"
+              title="목록 비우기"
+              className={confirmClear ? '!bg-red/10 !text-red' : 'w-9 !px-0'}
+              onClick={clear}
+            >
+              <HugeiconsIcon icon={Delete02Icon} />
+              {confirmClear && '비우기'}
             </Button>
           </footer>
         )}
@@ -175,7 +194,7 @@ function HitRow({ hit, api, onCopy }: { hit: Hit; api: CafeApi; onCopy: () => vo
         className="flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-black/[0.04] active:bg-black/[0.07]"
       >
         <span className={`mt-[7px] size-2 shrink-0 rounded-full ${hit.read ? 'bg-transparent' : 'bg-accent'}`} />
-        <span className="min-w-0 flex-1 pr-7">
+        <span className="min-w-0 flex-1 pr-14">
           <span className="flex items-center gap-1 text-[12px] text-label-2">
             <span className="truncate font-medium text-label/80">{hit.source}</span>
             <span>·</span>
@@ -203,14 +222,24 @@ function HitRow({ hit, api, onCopy }: { hit: Hit; api: CafeApi; onCopy: () => vo
           )}
         </span>
       </button>
-      <button
-        aria-label="이 글 복사"
-        title="날짜 · 제목 · 링크 복사"
-        onClick={onCopy}
-        className="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-full text-label-2 opacity-0 transition group-hover:opacity-100 hover:bg-black/5 hover:text-label focus-visible:opacity-100"
-      >
-        <HugeiconsIcon icon={Copy01Icon} className="size-3.5" />
-      </button>
+      <span className="absolute top-2.5 right-2.5 flex opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+        <button
+          aria-label="이 글 복사"
+          title="날짜 · 제목 · 링크 복사"
+          onClick={onCopy}
+          className="grid size-7 place-items-center rounded-full text-label-2 hover:bg-black/5 hover:text-label"
+        >
+          <HugeiconsIcon icon={Copy01Icon} className="size-3.5" />
+        </button>
+        <button
+          aria-label="목록에서 지우기"
+          title="목록에서 지우기"
+          onClick={() => void api.removeHits([hit.key])}
+          className="grid size-7 place-items-center rounded-full text-label-2 hover:bg-black/5 hover:text-label"
+        >
+          <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
+        </button>
+      </span>
     </li>
   )
 }

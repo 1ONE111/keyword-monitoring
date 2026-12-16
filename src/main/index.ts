@@ -334,6 +334,17 @@ function registerIpc() {
     store.clearHits()
     broadcast()
   })
+  ipcMain.handle('removeHits', (_e, keys: string[]) => {
+    store.removeHits(keys)
+    broadcast()
+  })
+  ipcMain.handle('resetAll', async () => {
+    await monitor.whenIdle()
+    store.clearHits()
+    store.resetCursors()
+    broadcast()
+    await monitor.checkNow()
+  })
   ipcMain.handle('copyText', (_e, text: string) => clipboard.writeText(text))
   ipcMain.handle('openSettings', () => openSettings())
   ipcMain.handle('hideWidget', () => widget?.hide())

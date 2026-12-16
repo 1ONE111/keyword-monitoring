@@ -102,6 +102,14 @@ export function createMockApi(): CafeApi {
       hits = []
       emit()
     },
+    removeHits: async (keys) => {
+      hits = hits.filter((h) => !keys.includes(h.key))
+      emit()
+    },
+    resetAll: async () => {
+      hits = []
+      emit()
+    },
     copyText: async (t) => navigator.clipboard?.writeText(t).catch(() => {}),
     openSettings: async () => {},
     hideWidget: async () => {},

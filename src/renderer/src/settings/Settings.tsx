@@ -37,12 +37,45 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
           <ToggleRow label="컴퓨터를 켜면 실행" checked={settings.launchAtLogin} onChange={(v) => save({ launchAtLogin: v })} />
         </Section>
 
+        <ResetSection api={api} snap={snap} />
+
         <Section title="계정" footer="멤버만 보는 카페 게시판과 인스타 계정은 로그인해야 읽힙니다. 인스타는 자주 읽으면 활동 제한이 걸릴 수 있어 업무용 계정을 권장합니다. 로그인 정보는 이 컴퓨터의 앱 안에만 남습니다.">
           <LoginRow api={api} site="naver" label="네이버" on={monitor.loggedIn.naver} />
           <LoginRow api={api} site="instagram" label="인스타그램" on={monitor.loggedIn.instagram} />
         </Section>
       </div>
     </div>
+  )
+}
+
+// ---------- 초기화 ----------
+
+function ResetSection({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
+  const [ask, setAsk] = useState<'' | 'clear' | 'reset'>('')
+  const run = (what: 'clear' | 'reset') => {
+    if (ask !== what) {
+      setAsk(what)
+      setTimeout(() => setAsk((a) => (a === what ? '' : a)), 3000)
+      return
+    }
+    setAsk('')
+    void (what === 'clear' ? api.clearHits() : api.resetAll())
+  }
+  const red = '!bg-red/10 !text-red'
+  return (
+    <Section title="초기화" footer="목록 비우기는 위젯의 글만 지웁니다 (지운 글은 다시 뜨지 않음). 처음부터 다시 찾기는 확인 위치까지 지우고 「찾는 기간」부터 새로 찾아 옵니다. 실수 방지로 두 번 눌러야 실행됩니다.">
+      <Row label="찾은 글 목록 비우기">
+        <span className="text-[13px] text-label-2">{snap.hits.length}개</span>
+        <Button size="sm" variant="gray" className={ask === 'clear' ? red : ''} disabled={!snap.hits.length} onClick={() => run('clear')}>
+          {ask === 'clear' ? '한 번 더 누르면 비움' : '비우기'}
+        </Button>
+      </Row>
+      <Row label="처음부터 다시 찾기">
+        <Button size="sm" variant="gray" className={ask === 'reset' ? red : ''} disabled={snap.monitor.checking} onClick={() => run('reset')}>
+          {ask === 'reset' ? '한 번 더 누르면 시작' : '다시 찾기'}
+        </Button>
+      </Row>
+    </Section>
   )
 }
 

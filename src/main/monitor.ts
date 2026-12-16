@@ -93,6 +93,11 @@ export class Monitor extends EventEmitter {
     this.emitState()
   }
 
+  /** 지금 하는 확인이 끝날 때까지 기다린다 (처음부터 다시 찾기 전에). */
+  async whenIdle(): Promise<void> {
+    while (this.checking) await new Promise((r) => setTimeout(r, 200))
+  }
+
   /** 전부 확인. only 를 주면 그 대상만 (로그인·보안 확인 직후). */
   async checkNow(only?: string): Promise<Hit[]> {
     if (this.checking) return []

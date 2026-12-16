@@ -105,6 +105,19 @@ export class Store {
     this.data.hits = []
     this.save()
   }
+
+  removeHits(keys: string[]) {
+    const set = new Set(keys)
+    this.data.hits = this.data.hits.filter((h) => !set.has(h.key))
+    this.save()
+  }
+
+  /** 확인 위치를 모두 잊는다. 다음 확인 때 「찾는 기간」부터 다시 찾는다 */
+  resetCursors() {
+    this.data.cursors = {}
+    this.data.covered = {}
+    this.save()
+  }
 }
 
 /** 최근에 쓴 글이 위로 (날짜를 모르는 글은 찾은 시각) */
