@@ -17,7 +17,7 @@
 
 ## 쓰는 법
 
-1. `keyword-monitoring-setup-x.y.z.exe` 를 설치합니다. 설치 없이 쓰려면 `portable.exe` (윈도우 알림은 설치판에서 더 확실하게 뜹니다).
+1. [Releases](https://github.com/1ONE111/keyword-monitoring/releases/latest) 에서 `keyword-monitoring-setup-x.y.z.exe` 를 받아 설치합니다. 설치 없이 쓰려면 `portable.exe` (윈도우 알림은 설치판에서 더 확실하게 뜹니다).
 2. 처음 켜면 설정 창이 뜹니다. 카페 링크를 붙여 넣고 `추가`. 여러 개를 한꺼번에 붙여 넣어도 됩니다.
    - 네이버 카페: `cafe.naver.com/카페주소`, 게시판 링크(`.../menus/123`), 글 링크, `naver.me` 단축 링크. 카페마다 `전체 게시판` 또는 게시판 하나를 고를 수 있습니다.
    - 커뮤니티: 게시판 목록 주소 (예: `www.ppomppu.co.kr/zboard/zboard.php?id=freeboard`). 첫 화면도 되지만 게시판 주소가 더 정확합니다.
@@ -74,7 +74,7 @@ npm test           # 링크 해석 · 응답 파싱 · 게시판 파서 · 인�
 npm run dist:win   # 윈도우 설치판 + 포터블 exe (dist/)
 ```
 
-`main` 에 올리거나 `v*` 태그를 달면 GitHub Actions 가 윈도우에서 빌드해 exe 를 올립니다 (Actions → build → Artifacts, 태그는 Releases).
+`main` 에 올리면 GitHub Actions 가 윈도우에서 빌드해 `package.json` 버전으로 Releases 에 exe 를 올립니다. 새 버전을 내려면 `version` 만 올리면 됩니다.
 
 ### 구조
 
