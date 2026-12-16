@@ -8,11 +8,11 @@
   --color-label-2: rgb(60 60 67 / 0.62);
   --color-label-3: rgb(60 60 67 / 0.32);
   --color-sep: rgb(60 60 67 / 0.14);
-  --color-grouped: #f2f2f7;
+  --color-grouped: #f7f7f8;
   --color-blue: #007aff;
   /* 키 컬러: 주황. 채운 버튼은 흰 글씨가 읽히게 조금 진하게, 글씨용은 더 진하게 */
-  --color-accent: #ff6a00;
-  --color-accent-ink: #d2500a;
+  --color-accent: #f2711c;
+  --color-accent-ink: #c2560f;
   --color-green: #34c759;
   --color-orange: #ff9500;
   --color-red: #ff3b30;

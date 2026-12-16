@@ -37,8 +37,8 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
         </Section>
 
         <Section title="계정" footer="멤버만 보는 카페 게시판과 인스타 계정은 로그인해야 읽힙니다. 인스타는 자주 읽으면 활동 제한이 걸릴 수 있어 업무용 계정을 권장합니다. 로그인 정보는 이 컴퓨터의 앱 안에만 남습니다.">
-          <LoginRow api={api} site="naver" label="네이버" on={monitor.loggedIn.naver} color="bg-[#03c75a]" />
-          <LoginRow api={api} site="instagram" label="인스타그램" on={monitor.loggedIn.instagram} color="bg-[linear-gradient(45deg,#f9a03f,#e1306c,#833ab4)]" />
+          <LoginRow api={api} site="naver" label="네이버" on={monitor.loggedIn.naver} />
+          <LoginRow api={api} site="instagram" label="인스타그램" on={monitor.loggedIn.instagram} />
         </Section>
       </div>
     </div>
@@ -49,7 +49,7 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
 
 const KIND_LABEL: Record<TargetKind, string> = { naver: '네이버 카페', board: '커뮤니티', instagram: '인스타' }
 
-function LoginRow({ api, site, label, on, color }: { api: CafeApi; site: LoginSite; label: string; on: boolean; color: string }) {
+function LoginRow({ api, site, label, on }: { api: CafeApi; site: LoginSite; label: string; on: boolean }) {
   return (
     <Row label={label} icon={<span className={`size-2 rounded-full ${on ? 'bg-green' : 'bg-label-3'}`} aria-label={on ? '로그인됨' : '로그인 안 됨'} />}>
       <span className="text-[13px] text-label-2">{on ? '로그인됨' : ''}</span>
@@ -58,7 +58,7 @@ function LoginRow({ api, site, label, on, color }: { api: CafeApi; site: LoginSi
           로그아웃
         </Button>
       ) : (
-        <Button size="sm" className={`${color} text-white`} onClick={() => api.login(site)}>
+        <Button size="sm" variant="tinted" onClick={() => api.login(site)}>
           로그인
         </Button>
       )}
@@ -147,7 +147,7 @@ function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: 
           aria-label="링크"
           disabled={busy}
         />
-        <Button type="submit" disabled={!link.trim() || busy}>
+        <Button type="submit" variant="tinted" disabled={!link.trim() || busy}>
           {busy ? '확인 중' : '추가'}
         </Button>
       </form>
@@ -209,7 +209,7 @@ function TargetSection({ api, settings, snap, save }: { api: CafeApi; settings: 
                 {t.kind !== 'naver' && (
                   <Button
                     size="sm"
-                    variant={st?.state === 'error' && (st.needVerify || st.needLogin) ? 'filled' : 'gray'}
+                    variant={st?.state === 'error' && (st.needVerify || st.needLogin) ? 'tinted' : 'gray'}
                     onClick={() => api.openInApp(t.id)}
                     title="앱 안 창으로 열어 로그인이나 보안 확인을 합니다. 창을 닫으면 다시 확인합니다"
                   >
@@ -272,7 +272,7 @@ function KeywordSection({ settings, save }: { settings: S; save: (p: Partial<S>)
           onChange={(e) => setText(e.currentTarget.value)}
           aria-label="키워드"
         />
-        <Button type="submit" disabled={!text.trim()}>
+        <Button type="submit" variant="tinted" disabled={!text.trim()}>
           추가
         </Button>
       </form>
@@ -280,12 +280,12 @@ function KeywordSection({ settings, save }: { settings: S; save: (p: Partial<S>)
         {settings.keywords.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-4 py-3">
             {settings.keywords.map((k) => (
-              <span key={k} className="flex h-8 items-center gap-1 rounded-full bg-accent/10 pr-1 pl-3 text-[14px] font-medium text-accent-ink">
+              <span key={k} className="flex h-8 items-center gap-1 rounded-full bg-black/[0.05] pr-1 pl-3 text-[14px] font-medium text-label">
                 {k}
                 <button
                   aria-label={`${k} 삭제`}
                   onClick={() => save({ keywords: settings.keywords.filter((x) => x !== k) })}
-                  className="grid size-6 place-items-center rounded-full transition hover:bg-accent/15"
+                  className="grid size-6 place-items-center rounded-full text-label-2 transition hover:bg-black/[0.08]"
                 >
                   <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
                 </button>
@@ -317,7 +317,7 @@ function Section({ title, footer, children, plain }: { title: string; footer?: s
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-sep overflow-hidden rounded-2xl bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.04)]">{children}</div>
+  return <div className="divide-y divide-sep overflow-hidden rounded-2xl border border-black/[0.06] bg-white">{children}</div>
 }
 
 function Row({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {

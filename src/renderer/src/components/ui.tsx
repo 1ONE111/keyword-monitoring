@@ -1,11 +1,12 @@
 // 가벼운 기본 컨트롤. 애플 HIG 모양(둥근 버튼 · 세그먼트 · 스위치)을 CSS 만으로 그린다.
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
-type Variant = 'filled' | 'gray' | 'plain'
+type Variant = 'filled' | 'tinted' | 'gray' | 'plain'
 type Size = 'sm' | 'md'
 
 const VARIANT: Record<Variant, string> = {
   filled: 'bg-accent text-white hover:brightness-[1.06] active:brightness-95',
+  tinted: 'bg-accent/[0.12] text-accent-ink hover:bg-accent/[0.17] active:bg-accent/[0.22]',
   gray: 'bg-black/[0.06] text-label hover:bg-black/[0.09] active:bg-black/[0.12]',
   plain: 'text-label-2 hover:bg-black/[0.06] hover:text-label active:bg-black/[0.1]',
 }

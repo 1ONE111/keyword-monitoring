@@ -93,7 +93,7 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
 
         {hits.length > 0 && (
           <footer className="flex h-16 shrink-0 items-center gap-2 border-t border-black/[0.06] px-4">
-            <Button className="flex-1" icon={<HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} />} onClick={() => copy(unread.length ? unread : hits)}>
+            <Button variant="tinted" className="flex-1" icon={<HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} />} onClick={() => copy(unread.length ? unread : hits)}>
               {copied ? '복사됨 · 시트에 붙여넣기' : unread.length ? `새 글 ${unread.length}개 복사` : `전체 ${hits.length}개 복사`}
             </Button>
             <Button variant="gray" aria-label="모두 읽음" title="모두 읽음" className="w-9 !px-0" disabled={!unread.length} onClick={() => void api.markRead('all')}>
@@ -109,12 +109,7 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
 /** 글래스가 굴절시킬 은은한 배경. 엔진이 DOM 의 그라디언트를 읽어 유리 뒤를 그린다. */
 function Backdrop() {
   return (
-    <div aria-hidden className="absolute inset-0 -z-10 bg-[#f4f6fb]">
-      <div className="absolute inset-0 bg-[radial-gradient(120%_70%_at_0%_0%,rgba(122,162,255,0.42),transparent_60%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(90%_60%_at_100%_10%,rgba(196,160,255,0.38),transparent_62%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(110%_60%_at_80%_110%,rgba(255,196,160,0.40),transparent_60%)]" />
-      <div className="absolute inset-0 bg-white/45" />
-    </div>
+    <div aria-hidden className="absolute inset-0 -z-10 bg-white" />
   )
 }
 
@@ -177,7 +172,7 @@ function HitRow({ hit, api, onCopy }: { hit: Hit; api: CafeApi; onCopy: () => vo
       <button
         onClick={open}
         title={hit.link}
-        className="flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-white/70 active:bg-white/90"
+        className="flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-black/[0.04] active:bg-black/[0.07]"
       >
         <span className={`mt-[7px] size-2 shrink-0 rounded-full ${hit.read ? 'bg-transparent' : 'bg-accent'}`} />
         <span className="min-w-0 flex-1 pr-7">
@@ -200,7 +195,7 @@ function HitRow({ hit, api, onCopy }: { hit: Hit; api: CafeApi; onCopy: () => vo
           {hit.matched.length > 0 && (
             <span className="mt-1.5 flex flex-wrap gap-1">
               {hit.matched.map((k) => (
-                <span key={k} className="rounded-md bg-accent/10 px-1.5 py-px text-[11px] font-medium text-accent-ink">
+                <span key={k} className="rounded-md bg-black/[0.05] px-1.5 py-px text-[11px] font-medium text-label-2">
                   {k}
                 </span>
               ))}
@@ -223,7 +218,7 @@ function HitRow({ hit, api, onCopy }: { hit: Hit; api: CafeApi; onCopy: () => vo
 function Empty({ hasCafes, keywords, cafes, onSettings }: { hasCafes: boolean; keywords: number; cafes: number; onSettings: () => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-8 pb-6 text-center">
-      <div className="grid size-14 place-items-center rounded-full bg-white/70 text-accent-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+      <div className="grid size-14 place-items-center rounded-full bg-accent/10 text-accent-ink">
         <HugeiconsIcon icon={Notification03Icon} className="size-6" />
       </div>
       {hasCafes ? (
@@ -239,7 +234,7 @@ function Empty({ hasCafes, keywords, cafes, onSettings }: { hasCafes: boolean; k
         <>
           <div className="text-[15px] font-semibold">지켜볼 곳을 추가하세요</div>
           <div className="text-[13px] leading-relaxed text-label-2">네이버 카페 · 커뮤니티 게시판 · 인스타 계정 링크와 키워드를 넣으면 새 글을 찾아 알려 드려요.</div>
-          <Button className="mt-1" onClick={onSettings}>
+          <Button variant="tinted" className="mt-1" onClick={onSettings}>
             설정 열기
           </Button>
         </>
