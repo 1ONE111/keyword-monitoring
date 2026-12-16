@@ -1,0 +1,91 @@
+@import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, "Segoe UI Variable", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  /* HIG 시스템 색 */
+  --color-label: #1d1d1f;
+  --color-label-2: rgb(60 60 67 / 0.62);
+  --color-label-3: rgb(60 60 67 / 0.32);
+  --color-sep: rgb(60 60 67 / 0.14);
+  --color-grouped: #f2f2f7;
+  --color-blue: #007aff;
+  /* 키 컬러: 주황. 채운 버튼은 흰 글씨가 읽히게 조금 진하게, 글씨용은 더 진하게 */
+  --color-accent: #ff6a00;
+  --color-accent-ink: #d2500a;
+  --color-green: #34c759;
+  --color-orange: #ff9500;
+  --color-red: #ff3b30;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-label);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  letter-spacing: -0.01em;
+}
+
+/* 위젯 창은 투명. 그림자를 위해 패널이 창보다 조금 안쪽에 있다. */
+body[data-view="widget"] {
+  background: transparent;
+}
+body[data-view="settings"] {
+  background: var(--color-grouped);
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.scroll-soft {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(0 0 0 / 0.18) transparent;
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(3px);
+  }
+}
+.row-in {
+  animation: row-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-in,
+  .spin,
+  .pulse-dot {
+    animation: none;
+  }
+}

@@ -1,0 +1,50 @@
+{
+ "message": {
+  "status": "200",
+  "error": {
+   "code": "",
+   "msg": ""
+  },
+  "result": {
+   "profileImageUrl": "https://cafeptthumb-phinf.pstatic.net/MjAyMzA1MjVfMTkx/MDAxNjg0OTgzNzM0MDk3.1vPCs_txao5shn_eFMSdr1XkuJmADmQ--qAqAzAycscg.HnwLC_x51hL6Lh0YijcpFGCZozS9fcgLRvwpVm6B_8Yg.PNG/Icon-58X583x.png?type=f100_100_mask",
+   "mobileGateImageUrl": "https://cafeptthumb-phinf.pstatic.net/MjAyNjA4MThfMjQw/MDAxNzg3MDIxMDQyNDQy.qcWzI4FQZXmeane_L9363kfyQXRHG5SyzyLe4SWvI88g.2T5KhwMkbWNHQg5cPUVc-JsjlIICu0gw6SxdQGbPei4g.PNG/externalFile.png?type=w1280",
+   "mobileCafeName": "중고나라",
+   "cafeInfoView": {
+    "cafeId": 10050146,
+    "cafeUrl": "joonggonara",
+    "cafeName": "중고나라",
+    "openType": "O",
+    "sysopId": "qdil****",
+    "sysopNick": "중고나라운영진1",
+    "openDate": "Dec 10, 2003 5:04:00 PM",
+    "powerCafe": true,
+    "dormantCafe": false,
+    "starJoinCafe": false,
+    "educationCafe": false,
+    "gameCafe": false,
+    "teenagerHarmfulCafe": false,
+    "townCafe": false,
+    "festaCafe": false,
+    "regionName": "",
+    "chatAgentCafe": false,
+    "cafeType": "NORMAL"
+   },
+   "memberCount": 19273050,
+   "useMemberLevel": true,
+   "readOnly": false,
+   "popularMenu": true,
+   "showPopularMember": false,
+   "popularItemStatusCode": "A",
+   "popularArticleStatDate": "2026121524",
+   "showRecommendArticleTab": false,
+   "showIncomeShareAd": true,
+   "styleCode": "#03c75a",
+   "styleId": 3,
+   "skinColorType": {
+    "type": "WW",
+    "cssFilePostfix": "_white.css"
+   },
+   "openMemberInfo": false
+  }
+ }
+}
