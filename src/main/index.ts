@@ -134,7 +134,7 @@ function createWidget() {
     hasShadow: false,
     show: false,
     alwaysOnTop: store.settings.alwaysOnTop,
-    title: '카페 모니터링',
+    title: '키워드 모니터링',
     webPreferences: webPreferences(),
   })
   load(widget, 'widget')
@@ -167,7 +167,7 @@ function openSettings() {
     height: 700,
     minWidth: 480,
     minHeight: 520,
-    title: '카페 모니터링 설정',
+    title: '키워드 모니터링 설정',
     backgroundColor: '#f2f2f7',
     show: false,
     autoHideMenuBar: true,
@@ -234,7 +234,7 @@ function broadcast() {
 function updateTray() {
   if (!tray) return
   const unread = store.hits.filter((h) => !h.read).length
-  tray.setToolTip(unread ? `카페 모니터링 · 새 글 ${unread}개` : '카페 모니터링')
+  tray.setToolTip(unread ? `키워드 모니터링 · 새 글 ${unread}개` : '키워드 모니터링')
 }
 
 function notify(hits: Hit[]) {
@@ -341,7 +341,7 @@ void app.whenReady().then(async () => {
   store = new Store(join(app.getPath('userData'), 'data.json'))
   naver = session.fromPartition('persist:naver')
   // "Electron/..." 이 붙은 브라우저 정보는 빼고 보낸다
-  naver.setUserAgent(naver.getUserAgent().replace(/\s(Electron|keyword-monitoring|카페 모니터링)\/\S+/g, ''))
+  naver.setUserAgent(naver.getUserAgent().replace(/\s(Electron|keyword-monitoring|키워드 모니터링)\/\S+/g, ''))
 
   monitor = new Monitor({ fetchJson, store })
   monitor.loggedIn = await isLoggedIn()

@@ -1,6 +1,6 @@
 {
   "name": "keyword-monitoring",
-  "productName": "카페 모니터링",
+  "productName": "키워드 모니터링",
   "version": "0.1.0",
   "description": "네이버 카페 새 글 키워드 모니터링 위젯",
   "main": "./out/main/index.js",
@@ -37,7 +37,7 @@
   "author": "sparkle",
   "build": {
     "appId": "com.sparkle.keyword-monitoring",
-    "productName": "카페 모니터링",
+    "productName": "키워드 모니터링",
     "directories": {
       "buildResources": "build",
       "output": "dist"
@@ -71,8 +71,8 @@
       "oneClick": true,
       "perMachine": false,
       "artifactName": "keyword-monitoring-setup-${version}.${ext}",
-      "shortcutName": "카페 모니터링",
-      "uninstallDisplayName": "카페 모니터링"
+      "shortcutName": "키워드 모니터링",
+      "uninstallDisplayName": "키워드 모니터링"
     },
     "portable": {
       "artifactName": "keyword-monitoring-${version}-portable.${ext}"

@@ -45,7 +45,7 @@ export function Widget({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
         <header className="drag flex h-[60px] shrink-0 items-center gap-3 pr-3 pl-5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-              카페 모니터링
+              키워드 모니터링
               {unread.length > 0 && (
                 <span className="rounded-full bg-accent px-1.5 py-px text-[11px] leading-4 font-semibold text-white tabular-nums">
                   {unread.length}

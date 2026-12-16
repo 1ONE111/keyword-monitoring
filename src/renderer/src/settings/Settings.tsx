@@ -17,7 +17,7 @@ export function Settings({ api, snap }: { api: CafeApi; snap: AppSnapshot }) {
   return (
     <div className="flex h-full flex-col">
       {/* 윈도우에서는 오른쪽에 창 버튼이 겹쳐 그려진다 */}
-      <div className="drag flex h-11 shrink-0 items-center px-5 text-[13px] font-medium text-label-2">카페 모니터링</div>
+      <div className="drag flex h-11 shrink-0 items-center px-5 text-[13px] font-medium text-label-2">키워드 모니터링</div>
       <div className="scroll-soft min-h-0 flex-1 overflow-y-auto px-5 pb-10">
         <h1 className="mt-1 mb-6 px-1 text-[28px] font-bold tracking-tight">설정</h1>
 
